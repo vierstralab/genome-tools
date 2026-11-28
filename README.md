@@ -102,6 +102,7 @@ distance_to_closest(peaks, tss)            # bp to the closest TSS; 0 if overlap
 - `BigwigExtractor` — per-base signal from BigWig
 - `FigwigExtractor` — per-base signal from one or many tracks of a [figwig](https://github.com/jmschrei/figwig) (`.fw`) file, returns `(n_tracks, len(interval))` (or 1D for a single track name)
 - `TabixExtractor` — tabix-indexed BED/GFF-style records
+- `BigBedExtractor` — bigBed records as a DataFrame, columns named after the file's autoSql
 - `ChromParquetExtractor` — per-chromosome-partitioned parquet signal
 - `D4Extractor` — D4 coverage files
 - `VariantGenotypeExtractor` / `AllelicReadsExtractor` — genotypes and allele-specific read counts from VCF/BAM
@@ -157,7 +158,9 @@ Commonly used components:
 | `IdeogramComponent` | `plot_components.basic` | chromosome ideogram | `ideogram_data` |
 | `GencodeComponent` | `plot_components.basic` | gene models | `gencode_annotation_file` |
 | `TrackComponent` | `plot_components.basic` | BigWig signal | `signal_file` |
-| `SequencePlotComponent` | `plot_components.sequence` | DNA sequence | `fasta_file` |
+| `SegmentsTabixComponent` | `plot_components.basic` | segments from a tabix-indexed BED | `tabix_file` |
+| `SegmentsBigBedComponent` | `plot_components.basic` | segments from a bigBed, BED12 drawn as in UCSC | `bigbed_file` |
+| `SequencePlotComponent` | `plot_components.sequence` | DNA sequence, optionally SNV alleles (`variant_interval`) | `fasta_file` |
 | `PredictedSignalComponent` | `plot_components.prediction` | vinson predicted signal | `model_wrapper`, `sample_id`, `embeddings`, `fasta_file` |
 | `AttributionsFromBatchComponent` | `plot_components.prediction` | vinson attributions as a sequence logo | `model_wrapper`, `batch` |
 | `AttributionsWeightedMotifHitsFromBatchComponent` | `plot_components.prediction` | motif logos in annotated regions | + `annotation_regions`, `motif_annotations_path`, `motif_meta` |

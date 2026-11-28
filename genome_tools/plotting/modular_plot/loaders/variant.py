@@ -13,6 +13,12 @@ class VariantIntervalLoader(PlotDataLoader):
     required_loader_kwargs = ['variant_interval']
 
 
+class OptionalVariantIntervalLoader(PlotDataLoader):
+    def _load(self, data: DataBundle, variant_interval: VariantInterval = None):
+        data.variant_interval = variant_interval
+        return data
+
+
 class VariantGenotypeLoader(PlotDataLoader):
     
     def _load(self, data: DataBundle, genotypes_vcf_path, samples_metadata: pd.DataFrame):

@@ -10,6 +10,8 @@ import pyBigWig as pbw
 import pandas as pd
 import numpy as np
 import gzip
+import io
+import re
 import sys
 import itertools
 from tqdm import tqdm
@@ -428,6 +430,53 @@ class BigwigExtractor(BaseExtractor):
     def close(self):
         if getattr(self, "bw", None):
             self.bw.close()
+
+
+# ------------------------
+
+
+class BigBedExtractor(BaseExtractor):
+    """
+    Returns the bigBed records overlapping an interval as a pd.DataFrame.
+
+    Columns are named after the file's autoSql fields, with `chromStart`/`chromEnd`
+    renamed to `start`/`end` and the BED `reserved` field to `itemRgb`.
+
+    Usage:
+        with BigBedExtractor('peaks.bb') as bb:
+            df = bb[GenomicInterval('chr1', 1000, 2000)]
+    """
+    renamed_columns = {'chromStart': 'start', 'chromEnd': 'end', 'reserved': 'itemRgb'}
+
+    def __init__(self, filename, **kwargs):
+        super(BigBedExtractor, self).__init__(filename, **kwargs)
+
+        self.bb = pbw.open(filename)
+        fields = re.findall(r"^\s*\S+\s+(\w+)\s*;", self.bb.SQL().decode(), flags=re.M)
+        self.columns = [self.renamed_columns.get(f, f) for f in fields]
+
+    def __getitem__(self, interval):
+        entries = None
+        if interval.chrom in self.bb.chroms():
+            entries = self.bb.entries(interval.chrom, interval.start, interval.end)
+        if not entries:
+            return pd.DataFrame(columns=self.columns)
+        lines = "\n".join(
+            "\t".join([interval.chrom, str(start), str(end), rest]) if rest
+            else "\t".join([interval.chrom, str(start), str(end)])
+            for start, end, rest in entries
+        )
+        return pd.read_table(
+            io.StringIO(lines),
+            header=None,
+            index_col=None,
+            names=self.columns,
+            **self.kwargs,
+        )
+
+    def close(self):
+        if getattr(self, "bb", None):
+            self.bb.close()
 
 
 # ------------------------

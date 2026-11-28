@@ -7,7 +7,7 @@ from genome_tools.plotting.utils import clear_spines
 
 from genome_tools.plotting.modular_plot import IntervalPlotComponent, uses_loaders
 
-from genome_tools.plotting.modular_plot.loaders.basic import IdeogramLoader, GencodeLoader, SignalLoader, FigwigSignalLoader, SegmentsLoader, SegmentsTabixLoader
+from genome_tools.plotting.modular_plot.loaders.basic import IdeogramLoader, GencodeLoader, SignalLoader, FigwigSignalLoader, SegmentsLoader, SegmentsTabixLoader, SegmentsBigBedLoader
 
 from .abstract import SegmentPlotComponent
 
@@ -126,7 +126,82 @@ FigwigTrackComponent = TrackComponent.with_loaders(
 )
 
 
-SegmentBedComponent = SegmentPlotComponent.with_loaders(SegmentsLoader, new_class_name='SegmentBedComponent')
+SegmentBedComponent = SegmentPlotComponent.with_loaders(
+    SegmentsLoader,
+    new_class_name='SegmentBedComponent',
+    doc="""Plot the rows of a BED-like DataFrame overlapping the interval as segments.
+
+    Loaders: `SegmentsLoader`
+
+    Required loader args:
+    - `segments_df`: pd.DataFrame with `#chr` or `chrom`, `start`, `end` columns
+
+    Optional loader args:
+    - `extra_columns`: columns kept as fields of the segments
+    - `rectprops_columns`: columns used as per-segment rectangle properties (e.g. `color`)
+
+    Plot kwargs passed to `genome_tools.plotting.segment_plot`
+
+    Example:
+        SegmentBedComponent(segments_df=peaks_df, height=0.1, color='tab:green')
+
+    Returns: `matplotlib.axes.Axes`
+    """
+)
 
 
-SegmentsTabixComponent = SegmentPlotComponent.with_loaders(SegmentsTabixLoader, new_class_name='SegmentsTabixComponent')
+SegmentsTabixComponent = SegmentPlotComponent.with_loaders(
+    SegmentsTabixLoader,
+    new_class_name='SegmentsTabixComponent',
+    doc="""Plot the records of a tabix-indexed BED file overlapping the interval as segments.
+
+    Loaders: `SegmentsTabixLoader`
+
+    Required loader args:
+    - `tabix_file`: path or URL of the bgzipped, tabix-indexed file (.bed.gz)
+
+    Optional loader args:
+    - `tabix_column_names`: column names; if None, taken from the file's header line
+    - `extra_columns`: columns kept as fields of the segments
+    - `rectprops_columns`: columns used as per-segment rectangle properties (e.g. `color`)
+
+    Plot kwargs passed to `genome_tools.plotting.segment_plot`
+
+    Example:
+        SegmentsTabixComponent(tabix_file='AG95384.peaks.fdr0.05.bed.gz',
+                               height=0.1, color='tab:green')
+
+    Returns: `matplotlib.axes.Axes`
+    """
+)
+
+
+SegmentsBigBedComponent = SegmentPlotComponent.with_loaders(
+    SegmentsBigBedLoader,
+    new_class_name='SegmentsBigBedComponent',
+    doc="""Plot the records of a bigBed file overlapping the interval as segments.
+
+    Same as `SegmentsTabixComponent`, but reads a bigBed (.bb) file.
+
+    Loaders: `SegmentsBigBedLoader`
+
+    Required loader args:
+    - `bigbed_file`: path or URL of the .bb file
+
+    Optional loader args:
+    - `use_item_rgb`: color each segment by its itemRgb field (default False)
+    - `extra_columns`: columns kept as fields of the segments (named after the
+      file's autoSql, see `genome_tools.data.extractors.BigBedExtractor`)
+    - `rectprops_columns`: columns used as per-segment rectangle properties (e.g. `color`)
+
+    Plot kwargs passed to `genome_tools.plotting.segment_plot`. BED12 fields
+    (thickStart, thickEnd, blockSizes, chromStarts) are passed to the segments
+    and drawn as in the UCSC browser (see `bed12_kwargs`, `min_width_points`).
+
+    Example:
+        SegmentsBigBedComponent(bigbed_file='AG95384.peaks.fdr0.05.bb',
+                                height=0.1, use_item_rgb=True)
+
+    Returns: `matplotlib.axes.Axes`
+    """
+)

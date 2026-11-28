@@ -298,6 +298,109 @@ FigwigTrackComponent(
 )
 ```
 
+### **SegmentBedComponent**
+Plots the rows of a BED-like DataFrame as segments, packed into rows when they overlap.
+
+**Loaders:** `SegmentsLoader`
+
+**Required arguments:**
+- `segments_df` (pd.DataFrame): `#chr` or `chrom`, `start`, `end` columns
+
+**Optional arguments:**
+- `extra_columns` (list): Columns kept as fields of the segments (a `summit` field is drawn as a line)
+- `rectprops_columns` (list): Columns used as per-segment rectangle properties (e.g. `color`)
+
+Plot kwargs are passed to `genome_tools.plotting.segment_plot` (`color`, `rect_height`, `pack`, ...).
+
+**Example:**
+```python
+import pandas as pd
+from genome_tools import GenomicInterval
+from genome_tools.plotting import cm2inch
+from genome_tools.plotting.modular_plot import IntervalPlotter
+from genome_tools.plotting.modular_plot.plot_components.basic import SegmentBedComponent
+
+segments_df = pd.DataFrame({
+    'chrom': ['chr2', 'chr2', 'chr2'],
+    'start': [60_489_000, 60_494_900, 60_498_100],
+    'end': [60_491_000, 60_495_600, 60_498_600],
+    'color': ['tab:blue', 'tab:orange', 'tab:orange'],
+})
+plotter = IntervalPlotter([
+    SegmentBedComponent(
+        height=cm2inch(0.3),
+        segments_df=segments_df,
+        rectprops_columns=['color'],  # per-segment colors
+    ),
+], width=cm2inch(12))
+data, axes = plotter.plot(GenomicInterval.from_ucsc('chr2:60485000-60505000'))
+```
+![SegmentBedComponent](example_images/SegmentBedComponent.png)
+
+### **SegmentsTabixComponent**
+Same as `SegmentBedComponent`, but reads the segments overlapping the interval from a tabix-indexed file (`.bed.gz`).
+
+**Loaders:** `SegmentsTabixLoader`
+
+**Required arguments:**
+- `tabix_file` (str): Path or URL of the bgzipped, tabix-indexed file
+
+**Optional arguments:**
+- `tabix_column_names` (list): Column names; if None, taken from the file's header line
+- `extra_columns`, `rectprops_columns`: as in `SegmentBedComponent`
+
+**Example:**
+```python
+from genome_tools import GenomicInterval
+from genome_tools.plotting import cm2inch
+from genome_tools.plotting.modular_plot import IntervalPlotter
+from genome_tools.plotting.modular_plot.plot_components.basic import SegmentsTabixComponent
+
+plotter = IntervalPlotter([
+    SegmentsTabixComponent(
+        height=cm2inch(0.3),
+        tabix_file='https://regulome.altius.org/data/per_sample/AG95384/peaks/fdr0.05/AG95384.peaks.fdr0.05.bed.gz',
+        extra_columns=['summit'],  # segments with a `summit` field get a line at the summit
+        color='tab:green',
+    ),
+], width=cm2inch(12))
+data, axes = plotter.plot(GenomicInterval.from_ucsc('chr2:60485000-60505000'))
+```
+![SegmentsTabixComponent](example_images/SegmentsTabixComponent.png)
+
+### **SegmentsBigBedComponent**
+Plots the records of a bigBed (`.bb`) file as segments, like `SegmentsTabixComponent` does for a tabix-indexed `.bed.gz`. Columns are named after the file's autoSql (see `BigBedExtractor`). BED12 records are drawn as in the UCSC browser: blocks are `rect_height` tall between thickStart and thickEnd and thinner outside, gaps between blocks are lines; `bed12_kwargs` sets `thin_rect_height` (default `rect_height / 2`) and `gap_lw` (default 0.5). `min_width_points` widens blocks narrower than that, e.g. 1 bp summits when zoomed out (plot kwargs of `segment_plot`).
+
+**Loaders:** `SegmentsBigBedLoader`
+
+**Required arguments:**
+- `bigbed_file` (str): Path or URL of the `.bb` file
+
+**Optional arguments:**
+- `use_item_rgb` (bool): Color each segment by its itemRgb field (e.g. hotspot3 colors by FDR). Default False
+- `extra_columns`, `rectprops_columns`: as in `SegmentBedComponent`
+
+**Example:** hotspot3 hotspots at FDR 0.1%: blocks are the stretches passing the FDR, with 1 bp blocks at the ends.
+```python
+from genome_tools import GenomicInterval
+from genome_tools.plotting import cm2inch
+from genome_tools.plotting.modular_plot import IntervalPlotter
+from genome_tools.plotting.modular_plot.plot_components.basic import SegmentsBigBedComponent
+
+plotter = IntervalPlotter([
+    SegmentsBigBedComponent(
+        height=cm2inch(0.3),
+        bigbed_file='https://regulome.altius.org/data/per_sample/AG95384/peaks/fdr0.001/AG95384.hotspots.fdr0.001.bb',
+        use_item_rgb=True,
+        lw=0,
+        min_width_points=0.5,
+    ),
+], width=cm2inch(12))
+data, axes = plotter.plot(GenomicInterval.from_ucsc('chr2:60494500-60499000'))
+```
+![SegmentsBigBedComponent](example_images/SegmentsBigBedComponent.png)
+
+
 ## Sequence Components
 
 ### **SequencePlotComponent**
@@ -308,20 +411,49 @@ Plots DNA sequence as colored nucleotides.
 **Required arguments:**
 - `fasta_file` (str): Path to genome FASTA file
 
+**Optional loader arguments:**
+- `variant_interval` (`genome_tools.VariantInterval`): SNV within the interval. Its alleles are drawn at its position instead of the reference base: ref shifted up, alt shifted down. Same argument as in [VariantDdgMotifHitsComponent](#variantddgmotifhitscomponent), so one `variant_interval` passed to `IntervalPlotter` is used by both
+
 **Optional plotting arguments:**
 - `vocab` (dict): Dictionary for vocabulary ({letter: color}). Expected order of keys is ACGT. E.g. `vocab = {x: 'k' for x in 'ACGT'}` to plot all letters as black
+- `variant_kwargs` (dict): For the alleles of `variant_interval`, ignored without it: `vocab` (colors, default: the sequence `vocab`), `shift` (vertical shift in letter heights, default 0.5)
 
 **Example:**
 ```python
+from genome_tools import GenomicInterval
+from genome_tools.plotting.modular_plot import IntervalPlotter
 from genome_tools.plotting.modular_plot.plot_components.sequence import SequencePlotComponent
 
 fasta_file = 'https://resources.altius.org/~sabramov/collaborations/vinson/examples/GRCh38_no_alts.fa'
 
-SequencePlotComponent(
-    height=0.2,
-    fasta_file=fasta_file,
-)
+plotter = IntervalPlotter([
+    SequencePlotComponent(
+        height=0.2,
+        fasta_file=fasta_file,
+    ),
+])
+data, axes = plotter.plot(GenomicInterval('chr1', 1_000_000, 1_000_020))
 ```
+![SequencePlotComponent](example_images/SequencePlotComponent.png)
+
+With a variant:
+```python
+from genome_tools import GenomicInterval, VariantInterval
+from genome_tools.plotting.modular_plot import IntervalPlotter
+from genome_tools.plotting.modular_plot.plot_components.sequence import SequencePlotComponent
+
+fasta_file = 'https://resources.altius.org/~sabramov/collaborations/vinson/examples/GRCh38_no_alts.fa'
+
+plotter = IntervalPlotter([
+    SequencePlotComponent(
+        height=0.2,
+        fasta_file=fasta_file,
+        variant_interval=VariantInterval('chr1', 1_000_010, 1_000_011, ref='C', alt='A'),
+    ),
+])
+data, axes = plotter.plot(GenomicInterval('chr1', 1_000_000, 1_000_020))
+```
+![SequencePlotComponent with a variant](example_images/SequencePlotComponent_variant.png)
 
 ### Motif hits components
 This section describes `MotifHitsComponent` and its derivatives with various motif selection criteria.
@@ -345,13 +477,14 @@ Base component that displays transcription factor motif hits as sequence logos.
 **Optional plotting arguments:**
 - `pack` (bool): Whether to pack overlapping motifs into non-overlapping rows (similar to `genome_tools.plotting.segment_plot`). Useful when extracting several motifs per region. (default: False)
 
-**Example:**
+**Example:** with the sequence on top (black letters)
 ```python
 import pandas as pd
 from genome_tools import GenomicInterval
 from genome_tools.plotting.modular_plot import IntervalPlotter
-from genome_tools.plotting.modular_plot.plot_components.sequence import MotifHitsComponent
+from genome_tools.plotting.modular_plot.plot_components.sequence import SequencePlotComponent, MotifHitsComponent
 
+fasta_file = 'https://resources.altius.org/~sabramov/collaborations/vinson/examples/GRCh38_no_alts.fa'
 motif_annotations_path = 'https://resources.altius.org/~sabramov/collaborations/vinson/examples/moods_scans_ref.merged.sorted.bed.gz'   # tabix-indexed annotations. Motif hits at 1e-4 p-value
 motif_meta_df = pd.read_table('https://resources.altius.org/~sabramov/collaborations/vinson/examples/motifs_meta.tsv').set_index('motif_id')
 # PFM paths in the table are on the cluster; use their public copies
@@ -363,8 +496,13 @@ interval = GenomicInterval('chr1', 1_000_000, 1_000_020)
 annotation_regions = [interval]
 
 plotter = IntervalPlotter([
+    SequencePlotComponent(
+        height=0.2,
+        fasta_file=fasta_file,
+        vocab={x: 'k' for x in 'ACGT'},  # black letters
+    ),
     MotifHitsComponent(
-        height=0.5,
+        height=1.0,
         annotation_regions=annotation_regions,
         motif_annotations_path=motif_annotations_path,
         motif_meta=motif_meta_df,  # DataFrame indexed by motif_id with metadata
@@ -376,7 +514,7 @@ plotter = IntervalPlotter([
 ])
 data, axes = plotter.plot(interval)
 ```
-TODO: Add example
+![MotifHitsComponent](example_images/MotifHitsComponent.png)
 
 #### VariantDdgMotifHitsComponent
 Extension of MotifHitsComponent. Has two alternative methods for choosing best motif hits -
@@ -388,8 +526,72 @@ Extension of MotifHitsComponent. Has two alternative methods for choosing best m
 `variant_interval`: `genome_tools.VariantInterval` - variant interval based on which alleles and position the delta dg score is calculated. Should be within `data.interval`
 
 
-TODO: Add example
-#### FPWeightedMotifHitsComponent
+**Example:** a C>A variant in the region of the [MotifHitsComponent](#motifhitscomponent) example: the motif hits whose dG changes the most. The same `variant_interval` draws the alleles in `SequencePlotComponent`.
+```python
+import pandas as pd
+from genome_tools import GenomicInterval, VariantInterval
+from genome_tools.plotting.modular_plot import IntervalPlotter
+from genome_tools.plotting.modular_plot.plot_components.sequence import SequencePlotComponent
+from genome_tools.plotting.modular_plot.plot_components.variant import VariantDdgMotifHitsComponent
+
+fasta_file = 'https://resources.altius.org/~sabramov/collaborations/vinson/examples/GRCh38_no_alts.fa'
+motif_annotations_path = 'https://resources.altius.org/~sabramov/collaborations/vinson/examples/moods_scans_ref.merged.sorted.bed.gz'
+motif_meta_df = pd.read_table('https://resources.altius.org/~sabramov/collaborations/vinson/examples/motifs_meta.tsv').set_index('motif_id')
+motif_meta_df['pfm'] = motif_meta_df['pfm'].str.replace('/home/jvierstra/public_html/', 'https://resources.altius.org/~jvierstra/')
+
+interval = GenomicInterval('chr1', 1_000_000, 1_000_020)
+variant_interval = VariantInterval('chr1', 1_000_010, 1_000_011, ref='C', alt='A')
+
+plotter = IntervalPlotter([
+    SequencePlotComponent(
+        height=0.2,
+        fasta_file=fasta_file,
+        vocab={x: 'k' for x in 'ACGT'},  # black sequence
+        variant_kwargs={'vocab': 'dna'},  # colored alleles
+    ),
+    VariantDdgMotifHitsComponent(
+        height=1.0,
+        annotation_regions=[interval],
+        motif_annotations_path=motif_annotations_path,
+        motif_meta=motif_meta_df,
+        pack=True,
+        choose_by='ddg',  # motif hits with the largest |dG(ref) - dG(alt)|
+        min_motif_overlap=0.8,
+        n_top_hits=2,
+    )
+], variant_interval=variant_interval)  # used by both components
+data, axes = plotter.plot(interval)
+plotter.plot_connector(axes, interval=variant_interval.gi(), type='area', color='red', alpha=0.2,
+                       extend_to_top=True, extend_to_bottom=True)
+```
+![VariantDdgMotifHitsComponent](example_images/VariantDdgMotifHitsComponent.png)
+
+#### Footprint-weighted motif hits
+
+`FPWeightedMotifHitsComponent` (in `plot_components.footprint`) chooses motif hits weighted by TF protected nucleotides. See [FPWeightedMotifHitsComponent](#fpweightedmotifhitscomponent) in Footprint components.
+
+#### Attribution-weighted motif hits
+
+`AttributionsWeightedMotifHitsFromBatchComponent`, `AttributionsWeightedMotifHitsFromRegionComponent` and `AttributionsFromAnndataWeightedMotifHitsComponent` (in `plot_components.prediction`) choose motif hits weighted by vinson attributions. See [Prediction components](#prediction-components).
+
+## Footprint components
+
+### FootprintsIndexComponent
+...
+
+### PosteriorHeatmapComponent
+...
+
+### DifferentialFootprintsComponent
+...
+
+### DifferentialFootprintsByGenotypeComponent
+...
+
+### TFProtectedNucleotidesComponent
+...
+
+### FPWeightedMotifHitsComponent
 
 Extension of MotifHitsComponent. Has an alternative method for choosing best motif hits -
 `choose_by='weighted_dg'`. In this case heights of the TF protected nucleotides treated as per-position weights (see [TFProtectedNucleotidesComponent](#tfprotectednucleotidescomponent) for more details)
@@ -417,29 +619,6 @@ FPWeightedMotifHitsComponent(
 )
 TODO: Add example
 ```
-#### Attribution-weighted motif hits
-
-`AttributionsWeightedMotifHitsFromBatchComponent`, `AttributionsWeightedMotifHitsFromRegionComponent` and `AttributionsFromAnndataWeightedMotifHitsComponent` (in `plot_components.prediction`) choose motif hits weighted by vinson attributions. See [Prediction components](#prediction-components).
-
-## Footprint components
-
-### FootprintsIndexComponent
-...
-
-### PosteriorHeatmapComponent
-...
-
-### DifferentialFootprintsComponent
-...
-
-### DifferentialFootprintsByGenotypeComponent
-...
-
-### TFProtectedNucleotidesComponent
-...
-
-### FPWeightedMotifHitsComponent (duplicate)
-See [FPWeightedMotifHitsComponent](#fpweightedmotifhitscomponent) for more details
 
 
 ## Variant components
@@ -545,32 +724,92 @@ Components for inspecting [hotspot3](https://github.com/vierstralab/hotspot3) pe
 
 Example usages of all of them (browser shots, peak delineation) are in the hotspot3 figures notebook [`vierstralab/regulome/Figure1.index/hotspot3.ipynb`](https://github.com/vierstralab/regulome/blob/master/Figure1.index/hotspot3.ipynb).
 
-Example with the hotspot3 output of a sample on regulome (online files): normalized density colored above the background (dotted line), hotspots and peaks.
+Example with the hotspot3 output of a sample on regulome (online files): normalized density colored above the background (dotted line), hotspots (purple) and peaks (green) at FDR 0.1%, 1% and 5%, in the colors of hotspot3's bigBed files (darker for stricter FDR).
 
 ```python
+import matplotlib.pyplot as plt
 from genome_tools import GenomicInterval
 from genome_tools.plotting import cm2inch
 from genome_tools.plotting.modular_plot import IntervalPlotter
 from genome_tools.plotting.modular_plot.plot_components.basic import SegmentsTabixComponent
 from genome_tools.plotting.modular_plot.plot_components.hotspot3 import DensityAndBackgroundComponent
 
-density_bw = 'https://regulome.altius.org/data/per_sample/AG95384/AG95384.normalized_density.bw'
-background_bw = 'https://regulome.altius.org/data/per_sample/AG95384/peaks/AG95384.background.bw'
-hotspots = 'https://regulome.altius.org/data/per_sample/AG95384/peaks/fdr0.05/AG95384.hotspots.fdr0.05.bed.gz'
-peaks = 'https://regulome.altius.org/data/per_sample/AG95384/peaks/fdr0.05/AG95384.peaks.fdr0.05.bed.gz'
+base = 'https://regulome.altius.org/data/per_sample/AG95384'
+density_bw = f'{base}/AG95384.normalized_density.bw'
+background_bw = f'{base}/peaks/AG95384.background.bw'
 
-plotter = IntervalPlotter(
-    [
-        DensityAndBackgroundComponent(name='DensityAndBackground', signal_file=density_bw, background_bw=background_bw,
-                                      height=cm2inch(1.2)),
-        SegmentsTabixComponent(name='Hotspots', tabix_file=hotspots, height=cm2inch(0.25)),
-        SegmentsTabixComponent(name='Peaks', tabix_file=peaks, height=cm2inch(0.25)),
-    ],
-    width=cm2inch(12),
-)
+fdrs = {'0.001': '0.1%', '0.01': '1%', '0.05': '5%'}
+cmap = plt.get_cmap('tab20c')
+components = [
+    DensityAndBackgroundComponent(name='DensityAndBackground', signal_file=density_bw, background_bw=background_bw,
+                                  height=cm2inch(1.2), axes_kwargs=dict(ylim=(0, 4), yticks=[0, 2, 4])),
+]
+for kind, first_color in [('hotspots', 12), ('peaks', 8)]:
+    for i, fdr in enumerate(fdrs):
+        components.append(
+            SegmentsTabixComponent(
+                name=f'{kind}_fdr{fdr.replace(".", "_")}',
+                tabix_file=f'{base}/peaks/fdr{fdr}/AG95384.{kind}.fdr{fdr}.bed.gz',
+                height=cm2inch(0.3),
+                margins=(cm2inch(0.4) if i == 0 else cm2inch(0.05), 0),  # gap between groups, tight within
+                color=cmap(first_color + i),
+                rect_height=0.8,
+            )
+        )
+
+plotter = IntervalPlotter(components, width=cm2inch(12))
 data, axes = plotter.plot(GenomicInterval.from_ucsc('chr2:60485000-60505000'))
+axes.DensityAndBackground.tick_params(labelsize='small')
+for ax, label in zip(axes[1:], [*fdrs.values()] * 2):
+    ax.set_ylabel(label, rotation=0, ha='right', va='center', fontsize='small')
+for name, ax in [('Hotspots', axes.hotspots_fdr0_01), ('Peaks', axes.peaks_fdr0_01)]:
+    ax.text(-0.09, 0.5, name, transform=ax.transAxes, ha='right', va='center', rotation=90, fontsize='small')
 ```
 ![DensityAndBackgroundComponent](example_images/DensityAndBackgroundComponent.png)
+
+The same plot from the bigBed (`.bb`) files of the release with `SegmentsBigBedComponent`: colors are taken from the itemRgb of the files. Peaks are thin between their 1 bp start, summit (thick) and end blocks; hotspots show the stretches passing the FDR as blocks.
+```python
+import matplotlib.pyplot as plt
+from genome_tools import GenomicInterval
+from genome_tools.plotting import cm2inch
+from genome_tools.plotting.modular_plot import IntervalPlotter
+from genome_tools.plotting.modular_plot.plot_components.basic import SegmentsBigBedComponent
+from genome_tools.plotting.modular_plot.plot_components.hotspot3 import DensityAndBackgroundComponent
+
+base = 'https://regulome.altius.org/data/per_sample/AG95384'
+density_bw = f'{base}/AG95384.normalized_density.bw'
+background_bw = f'{base}/peaks/AG95384.background.bw'
+
+fdrs = {'0.001': '0.1%', '0.01': '1%', '0.05': '5%'}
+components = [
+    DensityAndBackgroundComponent(name='DensityAndBackground', signal_file=density_bw, background_bw=background_bw,
+                                  height=cm2inch(1.2), axes_kwargs=dict(ylim=(0, 4), yticks=[0, 2, 4])),
+]
+for kind in ['hotspots', 'peaks']:
+    for i, fdr in enumerate(fdrs):
+        components.append(
+            SegmentsBigBedComponent(
+                name=f'{kind}_fdr{fdr.replace(".", "_")}',
+                bigbed_file=f'{base}/peaks/fdr{fdr}/AG95384.{kind}.fdr{fdr}.bb',
+                use_item_rgb=True,  # colors stored in the file by hotspot3
+                height=cm2inch(0.3),
+                margins=(cm2inch(0.4) if i == 0 else cm2inch(0.05), 0),
+                rect_height=0.6,
+                bed12_kwargs={'thin_rect_height': 0.6},  # same height of thin and thick blocks
+                lw=0,
+                min_width_points=0.5,  # keep 1 bp blocks (summits, ends) visible when zoomed out
+            )
+        )
+
+plotter = IntervalPlotter(components, width=cm2inch(12))
+data, axes = plotter.plot(GenomicInterval.from_ucsc('chr2:60485000-60505000'))
+axes.DensityAndBackground.tick_params(labelsize='small')
+for ax, label in zip(axes[1:], [*fdrs.values()] * 2):
+    ax.set_ylabel(label, rotation=0, ha='right', va='center', fontsize='small')
+for name, ax in [('Hotspots', axes.hotspots_fdr0_01), ('Peaks', axes.peaks_fdr0_01)]:
+    ax.text(-0.09, 0.5, name, transform=ax.transAxes, ha='right', va='center', rotation=90, fontsize='small')
+```
+![DensityAndBackgroundComponent bigBed](example_images/DensityAndBackgroundComponent_bigbed.png)
 
 ## DHS components
 
@@ -582,15 +821,38 @@ Displays DHS index regions as genomic segments.
 **Required arguments:**
 - `dhs_index` (pd.DataFrame): DHS index rows within interval
 
-**Example:**
+**Optional arguments:**
+- `extra_columns`, `rectprops_columns`: as in [SegmentBedComponent](#segmentbedcomponent)
+
+**Example:** core regions (`core_start`-`core_end`) of the DHSs of the regulome DHS index. The index is saved as a table next to the anndata (`human_reference_dhs_meta.tsv.gz`, the same as its `var`), faster to read than the anndata.
 ```python
+import pandas as pd
+from genome_tools import GenomicInterval
+from genome_tools.plotting import cm2inch
+from genome_tools.plotting.modular_plot import IntervalPlotter
 from genome_tools.plotting.modular_plot.plot_components.dhs import DHSIndexComponent
 
-DHSIndexComponent(
-    height=0.3,
-    dhs_index=dhs_index_df,
+# download it locally to speed it up
+dhs_meta = pd.read_table(
+    'https://regulome.altius.org/data/latest_release/human/consensus_dhs/human_reference/human_reference_dhs_meta.tsv.gz',
+    low_memory=False,  # nmf_* columns are empty for some DHSs
 )
+
+# core region of each DHS (core_end is the last base, 0-based: +1 for a half-open end)
+dhs_cores = dhs_meta.assign(start=dhs_meta['core_start'], end=dhs_meta['core_end'] + 1)
+
+plotter = IntervalPlotter([
+    DHSIndexComponent(
+        height=cm2inch(0.3),
+        dhs_index=dhs_cores,
+        lw=1.5,  # edges make short cores visible
+        pad_bp=30,  # cores closer than 30 bp go to separate rows
+    ),
+], width=cm2inch(12))
+data, axes = plotter.plot(GenomicInterval.from_ucsc('chr2:60485000-60505000').zoom(10 / 3))  # 6 kb
+axes.DHSIndexComponent.set_ylabel('DHS cores', rotation=0, ha='right', va='center')
 ```
+![DHSIndexComponent](example_images/DHSIndexComponent.png)
 
 ### NMFTracksComponent (not used)
 Plots multiple NMF component tracks stacked vertically.

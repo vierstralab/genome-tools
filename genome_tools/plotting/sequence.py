@@ -326,6 +326,24 @@ def plot_letter(letter, x, y, height=1.0, width=1.0, preserve_aspect_ratio=False
     return ax
 
 
+def plot_variant_alleles(variant_interval, ax=None, vocab="dna", shift=0.5, width_scale=1.0, font=default_font,
+                         preserve_aspect_ratio=False, approximation_scale=default_approximation_scale):
+    """
+    Draw the alleles of an SNV at its position: ref shifted up and alt shifted down by `shift` letter heights.
+    Letters are not clipped to the axes.
+    """
+    if ax is None:
+        ax = plt.gca()
+    if isinstance(vocab, str):
+        vocab = VOCAB_COLOR_MAPS[vocab]
+    geoms = get_geoms(font, preserve_aspect_ratio=preserve_aspect_ratio, approximation_scale=approximation_scale)
+    for allele, y in [(variant_interval.ref.upper(), shift), (variant_interval.alt.upper(), -shift)]:
+        patch = add_geometry_to_axis(ax, geoms[allele], vocab.get(allele, "black"), variant_interval.start, y, 1.0,
+                                     width_scale=width_scale)
+        patch.set_clip_on(False)
+    return ax
+
+
 def seq_plot(
         letter_heights: np.ndarray,
         ax=None,
@@ -336,8 +354,27 @@ def seq_plot(
         preserve_aspect_ratio=False,
         approximation_scale=default_approximation_scale,
         geoms=None,
-        placeholder=None
+        placeholder=None,
+        variant_interval=None,
+        variant_kwargs=None,
     ):
+    """
+    Draw letters from a (length, 4) matrix of letter heights, starting at x = `offset`.
+
+    `variant_interval`: SNV (`genome_tools.VariantInterval`) within the sequence; its alleles are drawn
+    at its position instead of the letters there (see `plot_variant_alleles`). `variant_kwargs` are passed
+    to `plot_variant_alleles` (e.g. `vocab`, `shift`; default `vocab`: the sequence `vocab`) and are ignored without it.
+    """
+    variant_idx = None
+    if variant_interval is not None:
+        if not variant_interval.is_snv:
+            raise ValueError(f"variant_interval must be an SNV, got {variant_interval.to_ucsc()} {variant_interval.ref}>{variant_interval.alt}")
+        variant_idx = variant_interval.start - offset
+        if not 0 <= variant_idx < len(letter_heights):
+            raise ValueError(f"variant_interval {variant_interval.to_ucsc()} is outside the sequence ({offset}-{offset + len(letter_heights)})")
+        letter_heights = letter_heights.copy()
+        letter_heights[variant_idx] = 0
+
     if geoms is None:
         geoms = get_geoms(
             font,
@@ -381,6 +418,8 @@ def seq_plot(
 
     if placeholder is not None:
         all_zero_pos = np.sum(letter_heights, axis=1) == 0
+        if variant_idx is not None:
+            all_zero_pos[variant_idx] = False
         for x_pos in np.where(all_zero_pos)[0]:
             add_geometry_to_axis(
                 geom=geoms[placeholder],
@@ -394,6 +433,14 @@ def seq_plot(
 
     ax.set_xlim(left=offset, right=len(letter_heights) + offset)
     ax.set_ylim(bottom=min_neg_h, top=max_pos_h)
+
+    if variant_interval is not None:
+        variant_kwargs = {
+            'vocab': vocab, 'width_scale': width_scale, 'font': font,
+            'preserve_aspect_ratio': preserve_aspect_ratio, 'approximation_scale': approximation_scale,
+            **(variant_kwargs or {})
+        }
+        plot_variant_alleles(variant_interval, ax=ax, **variant_kwargs)
     return ax
 
 

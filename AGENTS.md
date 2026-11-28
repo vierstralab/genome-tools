@@ -19,7 +19,7 @@ public names and signatures stable, and keep the core light (see "Dependencies")
 | Need | Look in |
 |---|---|
 | Interval class, DataFrame <-> intervals | `genome_tools/genomic_interval.py` |
-| Read FASTA / BigWig / figwig / tabix / parquet / VCF for an interval | `genome_tools/data/extractors.py` |
+| Read FASTA / BigWig / bigBed / figwig / tabix / parquet / VCF for an interval | `genome_tools/data/extractors.py` |
 | Open local/remote/gz files, write tabix | `genome_tools/helpers.py` |
 | Overlap flags / distance to closest between BED-like DataFrames (`overlaps_any`, `distance_to_closest`, `to_pyranges`) | `genome_tools/bed_overlaps.py` |
 | Backed AnnData from zarr | `genome_tools/data/anndata.py` |
@@ -75,6 +75,8 @@ with FigwigExtractor(fw_file, tracks='AG80080') as fw:
     values = fw[interval]                   # 1D for one track name, (n_tracks, len) otherwise
 with TabixExtractor(bed_gz, columns=[...]) as tbx: # if columns not provided - infered from tabix header
     df = tbx[interval]                      # pd.DataFrame
+with BigBedExtractor(bb_file) as bb:
+    df = bb[interval]                       # pd.DataFrame, columns from autoSql (start, end, itemRgb, ...)
 ```
 
 - File handles (pysam, pyBigWig) are not thread/process safe: open one extractor per worker.
@@ -128,6 +130,22 @@ with TabixExtractor(bed_gz, columns=[...]) as tbx: # if columns not provided - i
   `BackgroundBigwigLoader(SignalLoader)` sets `fit_threshold`. Give the subclass's `_load` its own
   argument name (`background_bw`, not `signal_file`): loader args are matched by name across all
   loaders of a component.
+- Segment components (`plot_components.basic`) draw intervals with `segment_plot`: `SegmentBedComponent`
+  (DataFrame `segments_df`), `SegmentsTabixComponent` (`tabix_file`), `SegmentsBigBedComponent` (`bigbed_file`;
+  `use_item_rgb=True` colors segments by itemRgb). `segment_plot` draws segments with BED12 fields
+  (`thickStart`, `thickEnd`, `blockSizes`, `chromStarts`; the bigBed loader passes them) as UCSC does:
+  `rect_height` inside thick, thinner outside, gap lines (`bed12_kwargs`: `thin_rect_height`, `gap_lw`); `min_width_points` widens
+  blocks narrower than that (1 bp summits/ends when zoomed out). Rectangles get a 1 pt edge unless `lw=0`
+  (`color` overrides the default `edgecolor='none'`).
+- `seq_plot(..., variant_interval=, variant_kwargs=)` draws the alleles of an SNV at its position, ref shifted up
+  and alt down (`plot_variant_alleles`); `variant_kwargs` (`vocab`, `shift`) is ignored without a variant.
+  `SequencePlotComponent` takes `variant_interval` as an optional loader arg (same name as in
+  `VariantDdgMotifHitsComponent`, so one value passed to `IntervalPlotter` serves both).
+- DHS index (`DHSIndexComponent`): `human_reference_dhs_meta.tsv.gz` (plain gzip, no tabix index; same as `var` of
+  `human_reference_anndata.zarr` in the same folder), in
+  `https://regulome.altius.org/data/latest_release/human/consensus_dhs/human_reference/`. 5.3M DHSs with
+  `nmf_color`/`nmf_name` NMF annotation; remote reads are slow outside of the US, download it.
+  `core_start`/`core_end` is the DHS core; `core_end` is the last base (0-based, inclusive): half-open end = `core_end + 1`.
 - hotspot3 components: `DensityAndBackgroundComponent` needs only the release bigWigs
   (`{id}.normalized_density.bw`, `{id}.background.bw`); `SignalAndMeanBGComponent`,
   `SmoothedSignalAndMeanBGComponent` and `FdrComponent` need parquet files from hotspot3's
@@ -172,7 +190,9 @@ only when that component/loader runs:
     and loaders accept the URLs directly, no download needed:
     - regulome per sample (`{s}` e.g. `AG95384`, `AG95451`), base `https://regulome.altius.org/data/per_sample/{s}/`:
       `{s}.normalized_density.bw`, `peaks/{s}.background.bw`,
-      `peaks/fdr0.05/{s}.hotspots.fdr0.05.bed.gz`, `peaks/fdr0.05/{s}.peaks.fdr0.05.bed.gz`
+      `peaks/fdr{x}/{s}.hotspots.fdr{x}.bed.gz`, `peaks/fdr{x}/{s}.peaks.fdr{x}.bed.gz` and the same as
+      BED12 bigBed (`.bb`: thick = summit for peaks, blocks = stretches passing the FDR for hotspots,
+      itemRgb by FDR) for `{x}` in 0.001, 0.01, 0.05
     - GENCODE: `https://resources.altius.org/~sabramov/collaborations/vinson/examples/gencode.v49.basic.annotation.sorted.gff3.gz`
     - FASTA: `https://resources.altius.org/~sabramov/collaborations/vinson/examples/GRCh38_no_alts.fa`
     - ideogram: `read_ideogram('http://hgdownload.cse.ucsc.edu/goldenpath/hg38/database/cytoBandIdeo.txt.gz')`

@@ -14,26 +14,36 @@ from genome_tools.plotting.modular_plot.loaders.sequence import (
     SequenceLoader
 )
 from genome_tools.plotting.modular_plot.loaders.basic import AnnotationRegionsLoader
+from genome_tools.plotting.modular_plot.loaders.variant import OptionalVariantIntervalLoader
 
 
 # TODO fix other components
-@uses_loaders(FastaLoader, OHESequenceLoader)
+@uses_loaders(FastaLoader, OHESequenceLoader, OptionalVariantIntervalLoader)
 class SequencePlotComponent(IntervalPlotComponent):
     """Render DNA sequence (one-hot encoded) for the interval.
 
-    Loaders: ``FastaLoader``, ``OHESequenceLoader``
+    Loaders: ``FastaLoader``, ``OHESequenceLoader``, ``OptionalVariantIntervalLoader``
 
     Required loader args:
     - ``fasta_file``: path to the genome FASTA
 
-    Plot kwargs: forwarded to ``seq_plot`` (e.g., color mapping).
+    Optional loader args:
+    - ``variant_interval``: SNV (``genome_tools.VariantInterval``) within the interval. Its alleles are
+      drawn at its position instead of the reference base: ref shifted up, alt shifted down
+
+    Plot kwargs:
+    - ``variant_kwargs``: dict for the alleles of ``variant_interval`` (ignored without it):
+      ``vocab`` (colors, default: the sequence ``vocab``), ``shift`` (vertical shift in letter heights, default 0.5),
+      see ``genome_tools.plotting.sequence.plot_variant_alleles``
+    - other kwargs are forwarded to ``seq_plot`` (e.g., ``vocab``)
 
     Returns: ``matplotlib.axes.Axes``
     """
 
-    def _plot(self, data, ax, preserve_aspect_ratio=False, **kwargs):
+    def _plot(self, data, ax, preserve_aspect_ratio=False, variant_kwargs=None, **kwargs):
         ax.axis('off')
-        seq_plot(data.matrix, ax=ax, offset=data.interval.start, preserve_aspect_ratio=preserve_aspect_ratio, **kwargs)
+        seq_plot(data.matrix, ax=ax, offset=data.interval.start, preserve_aspect_ratio=preserve_aspect_ratio,
+                 variant_interval=getattr(data, 'variant_interval', None), variant_kwargs=variant_kwargs, **kwargs)
         return ax
 
 

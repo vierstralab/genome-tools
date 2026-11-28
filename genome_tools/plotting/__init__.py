@@ -408,12 +408,58 @@ def arrow(x, y_mid, height, dx, **interval_rectprops):
     return tri
     
 
-def segment_plot(interval: GenomicInterval, segments: List[GenomicInterval], rect_height=0.4, pack=True, pad_points=1, pad_bp=None, draw_arrow=False, arrow_size=1, ax=None, **kwargs):
+def _parse_bed_list(value):
+    """BED12 list field ('1,2,3,' or a sequence) -> list of ints"""
+    if isinstance(value, str):
+        return [int(x) for x in value.split(",") if x]
+    return [int(x) for x in value]
+
+
+def _segment_blocks_and_parts(segment):
+    """
+    Blocks (start, end) and drawn parts (start, end, is_thick) of a segment.
+    Uses BED12 fields of the segment if present (`thickStart`, `thickEnd`, `blockSizes`, `chromStarts`);
+    otherwise the segment is one thick block.
+    """
+    thick_start = getattr(segment, "thickStart", segment.start)
+    thick_end = getattr(segment, "thickEnd", segment.end)
+    if hasattr(segment, "blockSizes") and hasattr(segment, "chromStarts"):
+        blocks = sorted(
+            (segment.start + block_start, segment.start + block_start + block_size)
+            for block_start, block_size in zip(_parse_bed_list(segment.chromStarts), _parse_bed_list(segment.blockSizes))
+        )
+    else:
+        blocks = [(segment.start, segment.end)]
+    parts = []
+    for block_start, block_end in blocks:
+        for part_start, part_end, is_thick in [
+            (block_start, min(block_end, thick_start), False),
+            (max(block_start, thick_start), min(block_end, thick_end), True),
+            (max(block_start, thick_end), block_end, False),
+        ]:
+            if part_end > part_start:
+                parts.append((part_start, part_end, is_thick))
+    return blocks, parts
+
+
+def segment_plot(interval: GenomicInterval, segments: List[GenomicInterval], rect_height=0.4, pack=True, pad_points=1, pad_bp=None, draw_arrow=False, arrow_size=1, ax=None, bed12_kwargs=None, min_width_points=0, **kwargs):
+    """
+    Plot segments as rectangles, packed into rows.
+
+    Segments with BED12 fields (`thickStart`, `thickEnd`, `blockSizes`, `chromStarts`)
+    are drawn as in the UCSC browser: blocks are `rect_height` tall inside thickStart-thickEnd
+    and thinner outside, gaps between blocks are lines. `bed12_kwargs` (dict):
+    `thin_rect_height` (default `rect_height / 2`), `gap_lw` (line width of gaps, default 0.5).
+    Rectangles narrower than `min_width_points` are widened to it around their center,
+    so that short blocks stay visible when zoomed out.
+    """
     if not ax:
         ax = plt.gca()
 
     assert 0 < rect_height <= 1
     rect_pad = (1 - rect_height) / 2
+    bed12_kwargs = {'thin_rect_height': rect_height / 2, 'gap_lw': 0.5, **(bed12_kwargs or {})}
+    thin_rect_height = bed12_kwargs['thin_rect_height']
 
     rectprops = {}
     rectprops["color"] = "k"
@@ -421,6 +467,7 @@ def segment_plot(interval: GenomicInterval, segments: List[GenomicInterval], rec
     rectprops.update(kwargs)
 
     ax.set_xlim(interval.start, interval.end)
+    min_width_bp = _infer_pad_bp(min_width_points, interval, ax)
 
     if pack:
         if pad_bp is None:
@@ -432,16 +479,33 @@ def segment_plot(interval: GenomicInterval, segments: List[GenomicInterval], rec
             if not hasattr(segment, "row_index"):
                 segment.row_index = 0
     summit_lines = []
+    gap_lines = []
     patches = []
     for segment in segments:
         start, end, row_index = segment.start, segment.end, segment.row_index
         interval_rectprops = rectprops.copy()
         interval_rectprops.update(getattr(segment, "rectprops", {}))
-        patches.append(
-            mpatches.Rectangle(
-                (start, row_index + rect_pad), end - start, rect_height, **interval_rectprops
+        blocks, parts = _segment_blocks_and_parts(segment)
+        for part_start, part_end, is_thick in parts:
+            height = rect_height if is_thick else thin_rect_height
+            if part_end - part_start < min_width_bp:
+                part_center = (part_start + part_end) / 2
+                part_start, part_end = part_center - min_width_bp / 2, part_center + min_width_bp / 2
+            patches.append(
+                mpatches.Rectangle(
+                    (part_start, row_index + (1 - height) / 2), part_end - part_start, height, **interval_rectprops
+                )
             )
-        )
+        for (_, prev_end), (next_start, _) in zip(blocks[:-1], blocks[1:]):
+            if next_start > prev_end:
+                gap_lines.append(
+                    mlines.Line2D(
+                        [prev_end, next_start],
+                        [row_index + 0.5, row_index + 0.5],
+                        color=interval_rectprops.get("facecolor", interval_rectprops["color"]),
+                        lw=bed12_kwargs['gap_lw'],
+                    )
+                )
         if draw_arrow:
             if segment.is_reverse:
                 arrow_patch = arrow(
@@ -474,7 +538,7 @@ def segment_plot(interval: GenomicInterval, segments: List[GenomicInterval], rec
     pc = mcollections.PatchCollection(patches, match_original=True)
     ax.add_collection(pc)
 
-    for line in summit_lines:
+    for line in gap_lines + summit_lines:
         ax.add_line(line)
 
     ax.set_ylim(

@@ -149,7 +149,7 @@ class MotifHitsSelectorLoader(PlotDataLoader):
                 raise ValueError("data.sequence_weights is required for weighted_dg scoring. Attach another loader that sets sequence_weights to use this method.")
             assert len(data.sequence_weights) == len(data.interval), f"data.sequence_weights length must match data.interval length, got {len(data.sequence_weights)} vs {data.interval} ({len(data.interval)})"
 
-            motif_hits = filter_df_to_interval(motif_hits, data.interval, strict=True)
+            motif_hits = filter_df_to_interval(motif_hits, data.interval, strict=True).copy()
 
             if len(motif_hits) == 0:
                 print("No motif hits overlap the interval.")
@@ -173,7 +173,7 @@ class MotifHitsSelectorLoader(PlotDataLoader):
 
             metric_name = 'abs_ddg'
 
-            motif_hits = filter_df_to_interval(motif_hits, variant_interval.gi())
+            motif_hits = filter_df_to_interval(motif_hits, variant_interval.gi()).copy()
             if motif_hits.empty:
                 data.motif_intervals = []
                 return data
@@ -228,6 +228,7 @@ class MotifHitsSelectorLoader(PlotDataLoader):
             motif_hits
             .groupby("region", group_keys=False)
             .head(top)
+            .copy()
         )
 
         if 'pfm_matrix' not in result.columns:

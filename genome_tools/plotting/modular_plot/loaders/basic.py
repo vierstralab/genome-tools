@@ -2,7 +2,7 @@ from typing import List
 import pandas as pd
 import numpy as np
 
-from genome_tools.data.extractors import TabixExtractor, BigwigExtractor, FigwigExtractor, ChromParquetExtractor
+from genome_tools.data.extractors import TabixExtractor, BigBedExtractor, BigwigExtractor, FigwigExtractor, ChromParquetExtractor
 from genome_tools.utils.signal import smooth_and_aggregate_per_nucleotide_signal
 from genome_tools import GenomicInterval, df_to_genomic_intervals
 
@@ -105,6 +105,35 @@ class SegmentsTabixLoader(SegmentsLoader):
             extra_columns=extra_columns,
             rectprops_columns=rectprops_columns
         )
+
+
+class SegmentsBigBedLoader(SegmentsLoader):
+    def _load(self, data: DataBundle, bigbed_file: str, extra_columns=None, rectprops_columns=None, use_item_rgb=False):
+        with BigBedExtractor(bigbed_file) as extractor:
+            segments_df = extractor[data.interval]
+        # BED12 fields, drawn by segment_plot
+        extra_columns = [*(extra_columns or [])]
+        extra_columns += [
+            col for col in ['thickStart', 'thickEnd', 'blockSizes', 'chromStarts']
+            if col in segments_df.columns and col not in extra_columns
+        ]
+        if use_item_rgb:
+            segments_df = segments_df.assign(color=[self.item_rgb_to_color(x) for x in segments_df['itemRgb']])
+            rectprops_columns = [*(rectprops_columns or []), 'color']
+        return super()._load(
+            data,
+            segments_df=segments_df,
+            extra_columns=extra_columns,
+            rectprops_columns=rectprops_columns
+        )
+
+    @staticmethod
+    def item_rgb_to_color(item_rgb):
+        """'r,g,b' (0-255) -> matplotlib color; black for 0 (no color), as in the UCSC browser"""
+        rgb = str(item_rgb).split(',')
+        if len(rgb) != 3:
+            return 'k'
+        return tuple(int(c) / 255 for c in rgb)
 
 
 class GroupsDataLoader(PlotDataLoader):
