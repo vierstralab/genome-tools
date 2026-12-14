@@ -633,7 +633,33 @@ TODO: Add example
 ...
 
 ### AllelicReadsComponent
-...
+Reads overlapping a variant, packed in rows and colored by the allele they carry, with the allele drawn as a letter at the variant position. Samples are those with one of `groups` genotypes at the variant in a VCF.
+
+**Loaders:** `VariantIntervalLoader`, `VariantGenotypeLoader`, `GroupsByGenotypeLoader`, `AllelicReadsLoader`
+
+**Required arguments:** `variant_interval`, `genotypes_vcf_path`, `samples_metadata` (indexed by sample_id, with `indiv_id` and `cram_file`, the CRAM/BAM path)
+
+**Optional arguments:** `groups` (`['AA', 'BB']`; `['AB']` for heterozygous samples); plot kwargs `reads_count_tr` (120), `max_distance_to_read_ends` (200), `rect_height` (0.4), `draw_arrow`
+
+### SampleAllelicReadsComponent
+Same plot as `AllelicReadsComponent` for samples given directly, no VCF needed.
+
+**Loaders:** `VariantIntervalLoader`, `GroupsDataLoader`, `AllelicReadsLoader`
+
+**Required arguments:** `variant_interval`, `groups_data` (Series of the samples' genotype, e.g. `pd.Series({'AG79953': 'AB'})`), `samples_metadata` (with `cram_file`)
+
+**Example:**
+```python
+from genome_tools.plotting.modular_plot.plot_components.variant import SampleAllelicReadsComponent
+
+SampleAllelicReadsComponent(
+    height=0.5,
+    groups_data=pd.Series({sample_id: 'AB'}),
+    samples_metadata=samples_metadata,
+    reads_count_tr=15,
+    draw_arrow=True,
+)
+```
 
 ## Prediction components
 

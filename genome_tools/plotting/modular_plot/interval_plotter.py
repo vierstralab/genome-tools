@@ -222,6 +222,8 @@ class VerticalConnectorMixin(PlotComponentManager):
                 positions = [interval.start, interval.end]
             else:
                 raise ValueError("Either positions or interval must be provided.") 
+        if isinstance(positions, (str, bytes)) or not hasattr(positions, '__iter__'):
+            raise TypeError(f"positions is expected to be an iterable of positions, e.g. [{positions!r}]. Got {positions!r}")
         if type == "area":
             assert len(positions) == 2, "For area connectors, positions must be a list of two elements: [start, end]."
             kwargs['x1'] = positions[0]

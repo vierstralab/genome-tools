@@ -176,22 +176,58 @@ AllelicCutcountsComponent = CutcountsComponent.with_loaders(VariantIntervalLoade
 
 @uses_loaders(VariantIntervalLoader, VariantGenotypeLoader, GroupsByGenotypeLoader, AllelicReadsLoader)
 class AllelicReadsComponent(IntervalPlotComponent):
+    """Plot the reads overlapping a variant, packed in rows and colored by the allele they carry,
+    with the allele drawn as a letter at the variant position of each read.
+
+    Reads are loaded only from the samples chosen by their genotype at the variant: `groups`
+    sets which genotypes (homozygous `AA`/`BB` by default, `["AB"]` for heterozygous samples).
+    The genotypes are read dynamically from a VCF, hence `genotypes_vcf_path` and `indiv_id` in `samples_metadata`.
+    To give the samples directly, without a VCF, use `SampleAllelicReadsComponent`.
+
+    Loaders:
+    - `VariantIntervalLoader`: the variant (`variant_interval`)
+    - `VariantGenotypeLoader`: genotypes of all samples in the interval, read from a VCF
+    - `GroupsByGenotypeLoader`: chooses the samples with one of `groups` genotypes at the variant
+    - `AllelicReadsLoader`: reads at the variant from the CRAM files of the chosen samples
+
+    Required loader args:
+    - `variant_interval`: `VariantInterval` (SNV) inside the plotted interval
+    - `genotypes_vcf_path`: VCF with genotypes, sample names are `indiv_id`
+    - `samples_metadata`: pd.DataFrame indexed by sample_id with `indiv_id` and `cram_file` (CRAM/BAM path)
+
+    Optional loader args:
+    - `groups`: genotypes of the samples to load reads from (default `["AA", "BB"]`,
+      homozygous samples); `groups=["AB"]` for heterozygous samples
+
+    Plot kwargs:
+    - `reads_count_tr`: at most this many reads are plotted, randomly subsampled with `seed` (120)
+    - `max_distance_to_read_ends`: drop reads that end further than this from the variant, bp (200)
+    - `pad_bp`: min gap between reads in a row, bp (5)
+    - `rect_height`: read height, fraction of a row (0.4)
+    - `circle_size`, `letter_size`, `font`: allele letters at the variant
+    - additional kwargs are passed to `genome_tools.plotting.segment_plot` (e.g. `draw_arrow=True`)
+
+    Example:
+        AllelicReadsComponent(height=0.5, groups=['AB'], reads_count_tr=50,
+                              genotypes_vcf_path='genotypes.vcf.gz')
+
+    Returns: (`matplotlib.axes.Axes`, list of the letter axes)
+    """
 
     @IntervalPlotComponent.set_xlim_interval
     def _plot(self, data, ax, reads_count_tr=120, max_distance_to_read_ends=200, pad_bp=5, rect_height=0.4, circle_size=0.9, letter_size=0.5, font='IBM Plex Mono', seed=42, **kwargs):
         reads: List[GenomicInterval] = data.reads
         variant_interval: VariantInterval = data.variant_interval
-        for r in reads:
-            r.rectprops = dict(color=get_vocab_color(r.base, 'dna', default='grey'))
 
         reads = [
             read for read in reads 
             if (
                 abs(read.start - variant_interval.start) <= max_distance_to_read_ends
                 and abs(read.end - variant_interval.end) <= max_distance_to_read_ends 
-                #and len(read) >= 10
             )
         ]
+        for r in reads:
+            r.rectprops = dict(color=get_vocab_color(r.base, 'dna', default='grey'))
 
         if len(reads) > reads_count_tr: # subsample
             rng = np.random.default_rng(seed=seed)
@@ -286,3 +322,31 @@ class AllelicReadsComponent(IntervalPlotComponent):
 
         dx_bp = x1_data - x_ref
         return dx_bp
+
+
+SampleAllelicReadsComponent = AllelicReadsComponent.with_loaders(
+    VariantIntervalLoader,
+    GroupsDataLoader,
+    AllelicReadsLoader,
+    new_class_name='SampleAllelicReadsComponent',
+    doc="""Plot the reads overlapping a variant in the given samples, colored by the allele they carry.
+
+    Same plot as `AllelicReadsComponent`, but the samples are given as `groups_data`
+    instead of being chosen by genotype, so no VCF is needed.
+
+    Loaders: `VariantIntervalLoader`, `GroupsDataLoader`, `AllelicReadsLoader`
+
+    Required loader args:
+    - `variant_interval`: `VariantInterval` (SNV) inside the plotted interval
+    - `groups_data`: pd.Series of genotypes ('AA', 'AB' or 'BB') indexed by sample_id
+    - `samples_metadata`: pd.DataFrame indexed by sample_id with `cram_file` (CRAM/BAM path)
+
+    Plot kwargs: as in `AllelicReadsComponent`
+
+    Example:
+        SampleAllelicReadsComponent(height=0.5, groups_data=pd.Series({'AG79953': 'AB'}),
+                                    samples_metadata=samples_metadata, draw_arrow=True)
+
+    Returns: (`matplotlib.axes.Axes`, list of the letter axes)
+    """
+)

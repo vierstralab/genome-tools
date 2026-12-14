@@ -103,8 +103,8 @@ class AllelicFpTrackComponent(FootprintTrackComponent):
 
     def _plot(self, data: DataBundle, ax: plt.Axes, kind='obs/exp', vocab='dna', **kwargs):
         groups_data: pd.Series = data.groups_data
-
-        groups = ['AA', 'BB']
+        groups = data.genotype_groups
+        genotype_alleles = {'AA': data.variant_interval.ref, 'BB': data.variant_interval.alt}
 
         gs = gridspec.GridSpecFromSubplotSpec(
             len(groups),
@@ -116,12 +116,12 @@ class AllelicFpTrackComponent(FootprintTrackComponent):
         fig = ax.get_figure()
 
         axes = []
-        for i, (group, allele) in enumerate(zip(groups, [data.variant_interval.ref, data.variant_interval.alt])):
-            color = get_vocab_color(allele, vocab)
+        for i, group in enumerate(groups):
+            color = get_vocab_color(genotype_alleles.get(group), vocab, default='grey')
             ax_group = fig.add_subplot(gs[i, :])
             format_axes_to_interval(ax_group, data.interval)
 
-            sample_ids = (groups_data == group).index.values
+            sample_ids = groups_data.index[groups_data == group].values
             super()._plot(
                 data,
                 ax_group,

@@ -30,7 +30,8 @@ class IdeogramComponent(IntervalPlotComponent):
     Required loader args:
     - `ideogram_data`: pre-loaded ideogram data (see `genome_tools.plotting.ideogram.read_ideogram`)
 
-    Plot kwargs passed to `genome_tools.plotting.ideogram.ideogram_plot`
+    Plot kwargs passed to `genome_tools.plotting.ideogram.ideogram_plot`, e.g.
+    `pos_lw`: width of the red line at the interval start (default 0.5)
 
     Returns: `matplotlib.axes.Axes`
     """

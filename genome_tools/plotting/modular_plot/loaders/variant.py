@@ -51,6 +51,13 @@ class VariantGenotypeLoader(PlotDataLoader):
 
 
 class GroupsByGenotypeLoader(PlotDataLoader):
+    """
+    Chooses the samples to plot by their genotype at `data.variant_interval`: keeps the samples
+    whose genotype is in `groups` ('AA', 'AB', 'BB').
+
+    Sets `groups_data` (pd.Series of genotypes indexed by sample_id) and `genotype_groups`
+    (the genotypes of `groups` that have samples, in the order given).
+    """
     def _load(self, data: DataBundle, groups=["AA", "BB"]):
         variant_interval: VariantInterval = data.variant_interval
         interval: GenomicInterval = data.interval
@@ -69,6 +76,7 @@ class GroupsByGenotypeLoader(PlotDataLoader):
             raise ValueError(f"No samples with GT={groups} in interval. Available genotypes: {gts}")
 
         data.groups_data = filtered_genotypes['parsed_genotype']
+        data.genotype_groups = [g for g in groups if g in set(data.groups_data)]
         return data
 
 
@@ -186,22 +194,30 @@ class ReadsLoader(PlotDataLoader, ReadsParser):
 
 
 class AllelicReadsLoader(PlotDataLoader, ReadsParser):
-    def _load(self, data: DataBundle, samples_metadata: pd.DataFrame, bam_file_column='cram_file'):
+    """
+    Reads at `data.variant_interval` from the CRAM of every sample in `data.groups_data`,
+    split by the allele they carry. Sets `reads` and per-allele `cutcount_tracks`: the ref allele
+    if any sample is AA or AB, the alt allele if any sample is BB or AB.
+
+    `samples_metadata`: pd.DataFrame indexed by sample_id with a `cram_file` column (CRAM/BAM path);
+    may hold more samples than `groups_data`.
+    """
+    def _load(self, data: DataBundle, samples_metadata: pd.DataFrame):
 
         groups_data: pd.Series = data.groups_data
         interval: GenomicInterval = data.interval
 
-        gt = np.unique(groups_data)
-        assert gt.size == 1, "groups_data must contain only one genotype group"
+        genotypes = set(groups_data)
+        unknown = genotypes - {"AA", "AB", "BB"}
+        if unknown:
+            raise ValueError(f"Unknown genotypes: {unknown}. Expected AA, AB or BB")
         variant_interval: VariantInterval = data.variant_interval
         assert variant_interval.overlaps(interval), f"variant_interval must overlap interval. Got {variant_interval.to_str()} and {interval.to_ucsc()}"
-        gt = gt[0]
 
         reads = {}
         for sid in groups_data.index:
-            cram_path = samples_metadata.loc[sid, bam_file_column]
             reads[sid] = self.allelic_reads_from_cram(
-                cram_path,
+                samples_metadata.loc[sid, 'cram_file'],
                 interval,
                 variant_interval,
             )
@@ -212,21 +228,11 @@ class AllelicReadsLoader(PlotDataLoader, ReadsParser):
         ref_cuts = self._convert_cutcounts(reads, allele_ref, data.interval)
         alt_cuts = self._convert_cutcounts(reads, allele_alt, data.interval)
 
-        if gt == "AA":
-            cutcount_tracks = [
-                {"allele": allele_ref, "cutcounts": ref_cuts}
-            ]
-        elif gt == "BB":
-            cutcount_tracks = [
-                {"allele": allele_alt, "cutcounts": alt_cuts}
-            ]
-        elif gt == "AB":
-            cutcount_tracks = [
-                {"allele": allele_ref, "cutcounts": ref_cuts},
-                {"allele": allele_alt, "cutcounts": alt_cuts}
-            ]
-        else:
-            raise ValueError(f"Unknown genotype: {gt}")
+        cutcount_tracks = []
+        if genotypes & {"AA", "AB"}:
+            cutcount_tracks.append({"allele": allele_ref, "cutcounts": ref_cuts})
+        if genotypes & {"BB", "AB"}:
+            cutcount_tracks.append({"allele": allele_alt, "cutcounts": alt_cuts})
 
         data.reads = np.array(
             self._convert_read_list(reads, allele_ref)

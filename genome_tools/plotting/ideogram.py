@@ -40,8 +40,8 @@ def read_ideogram(filepath):
     return xranges, colors, centromeres
 
 
-def ideogram_plot(data, chrom, pos=None, ax=None, **kwargs):
-    if not ax:
+def ideogram_plot(data, chrom, pos=None, ax=None, pos_lw=0.5, **kwargs):
+    if ax is None:
         ax = plt.gca()
 
     try:
@@ -67,7 +67,7 @@ def ideogram_plot(data, chrom, pos=None, ax=None, **kwargs):
         )
 
     if pos:
-        ax.axvline(pos, color="red", lw=4)
+        ax.axvline(pos, color="red", lw=pos_lw)
     w = xranges[-1][0] + xranges[-1][1]
 
     pad = w * 0.05
