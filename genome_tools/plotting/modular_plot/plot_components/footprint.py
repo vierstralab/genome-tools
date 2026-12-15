@@ -54,6 +54,17 @@ TFProtectedNucleotidesComponent = SequencePlotComponent.with_loaders(
 
 @uses_loaders(FootprintsDataLoader)
 class FootprintTrackComponent(IntervalPlotComponent):
+    """Footprint signal of `sample_ids` (default all samples).
+
+    Plot kwargs:
+    - `kind`: `'pp'`, mean posterior (needs `calc_posteriors=True`), or `'obs/exp'`, summed
+      observed cut counts over the expected ones in grey
+    - `sample_ids`, `color`, `lw`
+    - `exp_kwargs`: kwargs for the expected track
+    - other kwargs are passed to `ax.fill_between`
+
+    Returns: `matplotlib.axes.Axes`
+    """
     @IntervalPlotComponent.set_xlim_interval
     def _plot(self, data: DataBundle, ax: plt.Axes, sample_ids=None, color='k', lw=0.5, kind='pp', exp_kwargs=None, **kwargs):
         if sample_ids is None:
@@ -100,8 +111,7 @@ class FootprintTrackComponent(IntervalPlotComponent):
 
 @uses_loaders(VariantIntervalLoader, VariantGenotypeLoader, GroupsByGenotypeLoader,FootprintsDataLoader)
 class AllelicFpTrackComponent(FootprintTrackComponent):
-
-    def _plot(self, data: DataBundle, ax: plt.Axes, kind='obs/exp', vocab='dna', **kwargs):
+    def _plot(self, data: DataBundle, ax: plt.Axes, kind='obs/exp', vocab='dna', lw=0.5, exp_kwargs=None, **kwargs):
         groups_data: pd.Series = data.groups_data
         groups = data.genotype_groups
         genotype_alleles = {'AA': data.variant_interval.ref, 'BB': data.variant_interval.alt}
@@ -128,6 +138,8 @@ class AllelicFpTrackComponent(FootprintTrackComponent):
                 sample_ids=sample_ids,
                 kind=kind,
                 color=color,
+                lw=lw,
+                exp_kwargs=exp_kwargs,
                 **kwargs
             )
             ax_group.xaxis.set_visible(False)

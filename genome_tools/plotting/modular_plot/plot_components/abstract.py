@@ -12,7 +12,6 @@ from genome_tools.plotting.modular_plot import IntervalPlotComponent
 
 
 class SegmentPlotComponent(IntervalPlotComponent):
-    __intervals_attr__ = 'intervals'
     """Abstract segment renderer for interval-based components.
 
     Expects the loader to attach a list of `GenomicInterval` objects
@@ -24,6 +23,8 @@ class SegmentPlotComponent(IntervalPlotComponent):
 
     Returns: `matplotlib.axes.Axes`
     """
+    __intervals_attr__ = 'intervals'
+
     @IntervalPlotComponent.set_xlim_interval
     def _plot(self, data, ax, **kwargs):
         segment_plot(data.interval, getattr(data, self.__intervals_attr__), ax=ax, **kwargs)
@@ -34,6 +35,15 @@ class SegmentPlotComponent(IntervalPlotComponent):
     
 
 class HeatmapPlotComponent(IntervalPlotComponent):
+    """Heatmap of `data.heatmap_data` (samples x positions), one panel per group of `data.groups_data`.
+
+    Plot kwargs:
+    - `hspace`: space between group panels
+    - `cmap`
+    - other kwargs are passed to `ax.imshow`
+
+    Returns: tuple (ax, list of per-group axes)
+    """
 
     @IntervalPlotComponent.set_xlim_interval
     def _plot(self, data, ax: plt.Axes, hspace=0.05, cmap="Blues", **kwargs):

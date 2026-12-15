@@ -104,6 +104,14 @@ class FinemapComponent(LolipopVariantsComponent):
 
 @uses_loaders(AggregatedCAVLoader)
 class CAVComponent(LolipopVariantsComponent):
+    """CAV effect sizes as lollipops, with the alleles of each variant drawn above it.
+
+    Plot kwargs:
+    - `abs_es`: plot absolute effect sizes
+    - other kwargs are passed to `matplotlib.offsetbox.AnnotationBbox` (the alleles)
+
+    Returns: `matplotlib.axes.Axes`
+    """
 
     @IntervalPlotComponent.set_xlim_interval
     def _plot(self, data, ax, abs_es=True, **kwargs):
@@ -126,6 +134,15 @@ NonAggregatedCAVComponent = CAVComponent.with_loaders(PerSampleCAVLoader, new_cl
 
 @uses_loaders(GroupsDataLoader, ReadsLoader)
 class CutcountsComponent(IntervalPlotComponent):
+    """Cut counts as bars, one panel per track of `data.cutcount_tracks` (one per allele).
+
+    Plot kwargs:
+    - `vocab`: colors of the alleles
+    - `window`: running mean window, bp
+    - other kwargs are passed to `ax.bar`
+
+    Returns: tuple (ax, list of per-track axes)
+    """
 
     @IntervalPlotComponent.set_xlim_interval
     def _plot(self, data, ax: plt.Axes, vocab='dna', window=1, **kwargs):

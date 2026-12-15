@@ -165,7 +165,7 @@ Commonly used components:
 | `AttributionsFromBatchComponent` | `plot_components.prediction` | vinson attributions as a sequence logo | `model_wrapper`, `batch` |
 | `AttributionsWeightedMotifHitsFromBatchComponent` | `plot_components.prediction` | motif logos in annotated regions | + `annotation_regions`, `motif_annotations_path`, `motif_meta` |
 
-Every component lists its loader arguments (required and with defaults) in its signature, and describes them in its docstring: `help(TrackComponent)` or `?TrackComponent` in jupyter.
+Every component lists its loader arguments (required and with defaults) and its plot kwargs with their defaults in its signature, and describes them in its docstring: `help(TrackComponent)` or `?TrackComponent` in jupyter.
 
 In a notebook, put a plotter, a component, the loaded data or `plotter.get_loading_workflow(interval)` as the last line of a cell (or call `display(...)`) to get a readable summary: loader arguments and where each value was set, the fields of each `DataBundle`, and which loader calls are shared between components.
 

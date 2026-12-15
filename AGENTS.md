@@ -114,12 +114,16 @@ with BigBedExtractor(bb_file) as bb:
   (`SomeLoader={...}`, or `ComponentName={'SomeLoader': {...}}`).
 - In a notebook, a plotter, component, loaded data (namedtuple of `DataBundle`) or loading workflow
   shown as the last line of a cell (or `display(...)`) renders as markdown (`_repr_markdown_`):
-  resolved loader args and where they were set, bundle fields, shared loader calls.
+  resolved loader args and plot kwargs and where they were set, bundle fields, shared loader calls.
   `help()` / `?` show the signature and docstring, not this summary. Use it to debug a plot
   (what is set, what is missing, what was loaded); `modular_plot/examples/Debugging.ipynb` shows it all.
 - Discover a component's arguments: `help(Component)` or `inspect.signature(Component)`;
   required loader args show as `Required loader arg`. A missing one raises at load time naming
-  the component and loader.
+  the component and loader. After the loader args come the plot kwargs: keyword args of `_plot`
+  with defaults (of the component's own `_plot`, the one that runs); the docstring says where
+  other plot kwargs go.
+- Plot kwargs priority (low -> high): `_plot` defaults, component kwargs, `plot(**kwargs)`,
+  `plot(ComponentName={...})`.
 - Two components of the same class need distinct `name=`.
 - `axes` (and `data`) are namedtuples keyed by component name: `axes.TrackComponent` or
   `getattr(axes, name)`, not `axes['TrackComponent']`.

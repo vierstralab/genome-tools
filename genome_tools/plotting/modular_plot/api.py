@@ -1,3 +1,4 @@
+import functools
 import html
 import inspect
 import sys
@@ -153,7 +154,11 @@ class PlotComponent(LoggerMixin):
         }
         self._validate_loader_arg_sources()
 
-        self.plot_kwargs = kwargs
+        # drop plot kwargs not set on the component (defaults of _plot filled in by the generated __init__)
+        self.plot_kwargs = {
+            k: v for k, v in kwargs.items()
+            if not isinstance(v, SignatureDefault)
+        }
 
     def __repr__(self):
         return f"{self.__class__.__name__}(name={self.name}, loaders={[loader.__name__ for loader in self.__required_loaders__]})"
@@ -190,9 +195,25 @@ class PlotComponent(LoggerMixin):
         body = []
         if rows:
             body.append(markdown_table(['Attached loader', 'Argument', 'Value', 'Set in'], rows))
-        if self.plot_kwargs:
-            body.append('Plot kwargs: ' + ', '.join(f"`{k}`={markdown_value(v)}" for k, v in self.plot_kwargs.items()))
+        plot_kwargs = {
+            **{arg: (value, 'default') for arg, value in self.get_plot_kwargs_signature().items()},
+            **{arg: (value, 'component') for arg, value in self.plot_kwargs.items()},
+        }
+        if plot_kwargs:
+            plot_rows = [[f"`{arg}`", markdown_value(value), source] for arg, (value, source) in plot_kwargs.items()]
+            body.append(markdown_table(['Plot kwarg', 'Value', 'Set in'], plot_rows))
         return ' · '.join(self._markdown_header()), '\n\n'.join(body) or None
+
+    @classmethod
+    def get_plot_kwargs_signature(cls):
+        """
+        Keyword args of `_plot` with their defaults (`data`, `ax` and `**kwargs` excluded).
+        """
+        return {
+            arg: param.default
+            for arg, param in inspect.signature(cls._plot).parameters.items()
+            if param.default is not inspect.Parameter.empty
+        }
 
     def _loader_arg_source(self, LoaderClass, arg, value, interval_plotter_kwargs):
         """
@@ -416,6 +437,7 @@ class IntervalPlotComponent(PlotComponent):
         Decorator to set the x-axis limits for the plot.
         The interval attribute of the data object is used to set the limits.
         """
+        @functools.wraps(func)
         def wrapper(self, data, ax, **kwargs):
             # TODO: figure out ho to store data with named arguments
             # if not hasattr(data, 'interval') or not data.interval:
@@ -491,7 +513,8 @@ def uses_loaders(*loaders):
             cls.__original_init__ = cls.__init__
         cls.__init__ = _update_signature(
             cls.__original_init__,
-            cls.__loader_kwargs_signature__
+            cls.__loader_kwargs_signature__,
+            cls.get_plot_kwargs_signature(),
         )
         return cls
     return decorator
@@ -534,19 +557,24 @@ class SignatureDefault:
         return repr(self.value)
 
 
-def _update_signature(original_init, loader_kwargs: dict):
+def _update_signature(original_init, loader_kwargs: dict, plot_kwargs: dict):
     """
     A decorator to dynamically update the init signature of a class
-    by gathering parameters from all loaders.
+    by gathering parameters from all loaders and the keyword args of `_plot`.
+    Plot kwargs with the name of an init or loader arg are left out (that name goes to the loader).
     """
     original_signature = inspect.signature(original_init)
     signature = remove_signature_parameters(
         original_signature,
         'kwargs'
     )
+    plot_kwargs = {
+        arg: value for arg, value in plot_kwargs.items()
+        if arg not in loader_kwargs and arg not in signature.parameters
+    }
     params = [
         inspect.Parameter(arg, inspect.Parameter.KEYWORD_ONLY, default=SignatureDefault(value))
-        for arg, value in loader_kwargs.items()
+        for arg, value in {**loader_kwargs, **plot_kwargs}.items()
     ]
     signature = add_signature_parameters(
         signature,

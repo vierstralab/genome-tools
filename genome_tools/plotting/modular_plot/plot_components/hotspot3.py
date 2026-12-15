@@ -36,6 +36,7 @@ class SignalAndMeanBGComponent(IntervalPlotComponent):
       (default 20). Larger values plot large regions (e.g. whole chromosomes) faster; use 1 to
       plot every base of a short region.
     - `hs_color`, `bg_color`, `line_lw`, `fit_threshold_alpha`
+    - other kwargs are passed to `ax.fill_between` (the signal)
 
     Returns: `matplotlib.axes.Axes`
     """
@@ -108,8 +109,18 @@ DensityAndBackgroundComponent = SignalAndMeanBGComponent.with_loaders(
 
 @uses_loaders(*SignalAndMeanBGComponent.__required_loaders__, SmoothedSignalLoader)
 class SmoothedSignalAndMeanBGComponent(SignalAndMeanBGComponent):
-    def _plot(self, data: DataBundle, ax: plt.Axes, **kwargs):
-        super()._plot(data, ax=ax, **kwargs)
+    def _plot(self, data: DataBundle, ax: plt.Axes, stride=20, hs_color='#31a354', bg_color='#C0C0C0', line_lw=0.25, fit_threshold_stride=20, fit_threshold_alpha=0.1, **kwargs):
+        super()._plot(
+            data,
+            ax=ax,
+            stride=stride,
+            hs_color=hs_color,
+            bg_color=bg_color,
+            line_lw=line_lw,
+            fit_threshold_stride=fit_threshold_stride,
+            fit_threshold_alpha=fit_threshold_alpha,
+            **kwargs
+        )
         xlim = ax.get_xlim()
         ax.plot(
             np.linspace(*xlim, len(data.smoothed_signal)),
@@ -145,6 +156,12 @@ class FdrComponent(TrackComponent):
 
 @uses_loaders(SignalLoader, BackgroundDensityLoader)
 class SignalNoBackgroundComponent(IntervalPlotComponent):
+    """Signal minus the background density, clipped at 0.
+
+    Plot kwargs are passed to `signal_plot`.
+
+    Returns: `matplotlib.axes.Axes`
+    """
     def _plot(self, data, ax, **kwargs):
         plot_data = np.clip(data.signal - data.background_density, a_min=0, a_max=None)
         signal_plot(data.interval, plot_data, ax=ax, **kwargs)

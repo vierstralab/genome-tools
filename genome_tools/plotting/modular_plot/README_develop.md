@@ -88,7 +88,6 @@ import matplotlib.pyplot as plt
 @uses_loaders(MyCustomLoader)
 class MyCustomComponent(IntervalPlotComponent):
     
-    @IntervalPlotComponent.set_xlim_interval
     def _plot(self, data, ax: plt.Axes, color='red', linewidth=2, **kwargs):
         """
         Plot custom data on the provided axes.
@@ -120,10 +119,10 @@ class MyCustomComponent(IntervalPlotComponent):
 
 **Key points:**
 - Use `@uses_loaders(...)` decorator to specify required loaders
-- Implement `_plot(self, data, ax, **kwargs)` method
+- Implement `_plot(self, data, ax, **kwargs)` method. Plot options (e.g. `color='red'`) show in the component signature (`help(MyComponent)`) and notebook display
 - Access loaded data via `data.attribute_name`
-- The `@IntervalPlotComponent.set_xlim_interval` decorator automatically sets x-axis limits
 - Return the axes object
+- In case of multiple axes return original ax as first arg (for connectors to work) and other axes as list as second arg
 
 ### Step 4: Use Your Custom Component
 
@@ -313,7 +312,7 @@ BedGraphComponent = FlexibleComponent.with_loaders(
 ### Component Design
 - Separate data loading (loaders) from visualization (components)
 - Use `@IntervalPlotComponent.set_xlim_interval` for x-axis consistency
-- Accept matplotlib styling arguments as `**kwargs`
+- Accept matplotlib styling arguments as `**kwargs` and say in the docstring where they go
 - Return the axes object from `_plot`
 - Set reasonable default heights and margins
 

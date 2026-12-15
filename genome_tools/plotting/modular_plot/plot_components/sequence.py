@@ -73,6 +73,7 @@ class MotifHitsComponent(IntervalPlotComponent):
     Plot kwargs:
     - ``pack``: bool to pack overlapping rows
     - ``pad``: int padding between packed rows
+    - other kwargs are passed to ``plot_motif_logo``
 
     Returns: tuple (top axes, list of per-hit axes)
     """
