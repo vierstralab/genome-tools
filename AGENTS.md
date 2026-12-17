@@ -24,7 +24,7 @@ public names and signatures stable, and keep the core light (see "Dependencies")
 | Overlap flags / distance to closest between BED-like DataFrames (`overlaps_any`, `distance_to_closest`, `to_pyranges`) | `genome_tools/bed_overlaps.py` |
 | Backed AnnData from zarr | `genome_tools/data/anndata.py` |
 | Genotyping QC: KING relatedness matrix, `bcftools stats` per-sample counts, clustering samples into individuals; relatedness heatmap | `genome_tools/data/genotypes.py`, `genome_tools/plotting/relatedness.py` |
-| Single plot functions (`signal_plot`, `gene_annotation_plot`, `ideogram_plot`, `seq_plot`, `plot_motif_logo`) | `genome_tools/plotting/` |
+| Single plot functions (`signal_plot`, `segment_plot`, `gene_annotation_plot`, `ideogram_plot`, `seq_plot`, `plot_motif_logo`) | `genome_tools/plotting/`: one module each (`signal.py`, `segment.py`, `gene_annotation.py`, ...); also importable from `genome_tools.plotting` |
 | Axis helpers (`format_axes_to_interval`, `clear_spines`, `cm2inch`) | `genome_tools/plotting/utils.py` |
 | Multi-track figures | `genome_tools/plotting/modular_plot/` (user guide: `README.md`, writing components: `README_develop.md`, notebooks: `examples/`) |
 | Signal smoothing, one-hot encoding | `genome_tools/utils/` |
@@ -139,8 +139,9 @@ with BigBedExtractor(bb_file) as bb:
   `use_item_rgb=True` colors segments by itemRgb). `segment_plot` draws segments with BED12 fields
   (`thickStart`, `thickEnd`, `blockSizes`, `chromStarts`; the bigBed loader passes them) as UCSC does:
   `rect_height` inside thick, thinner outside, gap lines (`bed12_kwargs`: `thin_rect_height`, `gap_lw`); `min_width_points` widens
-  blocks narrower than that (1 bp summits/ends when zoomed out). Rectangles get a 1 pt edge unless `lw=0`
-  (`color` overrides the default `edgecolor='none'`).
+  blocks narrower than that (1 bp summits/ends when zoomed out). Rectangles get a 1 pt edge in the
+  segment `color` unless `lw=0`. `show_strand=True` adds strand arrows with the
+  segment's properties; `strand_kwargs` adjusts them (`size` in `rect_height`, Polygon props such as `color`).
 - `seq_plot(..., variant_interval=, variant_kwargs=)` draws the alleles of an SNV at its position, ref shifted up
   and alt down (`plot_variant_alleles`); `variant_kwargs` (`vocab`, `shift`) is ignored without a variant.
   `SequencePlotComponent` takes `variant_interval` as an optional loader arg (same name as in
@@ -182,12 +183,25 @@ only when that component/loader runs:
 
 ## Working in this repo
 
-- Python >= 3.9 for the core; match the style of the surrounding code (numpy-style or short
-  docstrings, no type-annotation overhaul).
+- Python >= 3.9 for the core; match the style of the surrounding code (no type-annotation overhaul).
+- Plot functions (`genome_tools/plotting/`) take `ax=None` (current axes if not given), return the
+  axes, and have numpy-style docstrings (Parameters with types and defaults, Returns), as in
+  `segment_plot` and `relatedness_heatmap`. Arguments go in this order: data, `ax`, options.
+- Every default a plot function applies is a named argument in its signature (`color='k'`,
+  `fontproperties={'size': 'x-small'}`), so `help()` shows it; `**kwargs` carries only the other
+  args of the matplotlib function it is passed to, and the docstring names that function.
 - Component docstrings follow the pattern in `plot_components/basic.py` and
   `plot_components/prediction.py`: what it plots, `Loaders:`, required/optional loader args,
   plot kwargs, a short example, `Returns:`. Keep the tables in `README.md` and
   `modular_plot/README.md` in sync when adding components.
+- Plot functions (`genome_tools/plotting/`) that draw several parts: `**kwargs` style the main part
+  and apply to the others; each extra part has a `<part>_kwargs` dict that overrides them for that
+  part, and a flag to draw it if it is optional (`show_strand`, `show_labels`). Write the real
+  defaults in the signature (`cds_kwargs={'color': 'blue', 'lw': 2}`, not `None`). The docstring
+  states what each part looks like by default and gives a short example. See `gene_annotation_plot`
+  and `segment_plot` (`show_strand`, `strand_kwargs`, `bed12_kwargs`). Components
+  pass these through as plot kwargs or follow the same shape (`AllelicReadsComponent`: `allele_marker`,
+  `allele_marker_kwargs`).
 - Docs and examples:
   - Examples use public files (regulome.altius.org, resources.altius.org), so they run anywhere;
   - To check a change on real data (instead of mock arrays), read these files remotely; extractors

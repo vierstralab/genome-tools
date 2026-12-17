@@ -178,7 +178,6 @@ class MultiSignalLoader(PlotDataLoader):
 @uses_loaders(MultiSignalLoader)
 class HeatmapComponent(IntervalPlotComponent):
     """Several signals over an interval as a heatmap, one row per file."""
-    @IntervalPlotComponent.set_xlim_interval
     def _plot(self, data, ax, cmap='Reds', **kwargs):
         ax.imshow(
             data.matrix,
@@ -311,7 +310,6 @@ BedGraphComponent = FlexibleComponent.with_loaders(
 
 ### Component Design
 - Separate data loading (loaders) from visualization (components)
-- Use `@IntervalPlotComponent.set_xlim_interval` for x-axis consistency
 - Accept matplotlib styling arguments as `**kwargs` and say in the docstring where they go
 - Return the axes object from `_plot`
 - Set reasonable default heights and margins

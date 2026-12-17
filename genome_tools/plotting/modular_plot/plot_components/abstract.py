@@ -25,7 +25,6 @@ class SegmentPlotComponent(IntervalPlotComponent):
     """
     __intervals_attr__ = 'intervals'
 
-    @IntervalPlotComponent.set_xlim_interval
     def _plot(self, data, ax, **kwargs):
         segment_plot(data.interval, getattr(data, self.__intervals_attr__), ax=ax, **kwargs)
         ax.set_xticks([])
@@ -45,7 +44,6 @@ class HeatmapPlotComponent(IntervalPlotComponent):
     Returns: tuple (ax, list of per-group axes)
     """
 
-    @IntervalPlotComponent.set_xlim_interval
     def _plot(self, data, ax: plt.Axes, hspace=0.05, cmap="Blues", **kwargs):
         """
         main plot function of the component

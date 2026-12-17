@@ -31,7 +31,7 @@ class IdeogramComponent(IntervalPlotComponent):
     - `ideogram_data`: pre-loaded ideogram data (see `genome_tools.plotting.ideogram.read_ideogram`)
 
     Plot kwargs passed to `genome_tools.plotting.ideogram.ideogram_plot`, e.g.
-    `pos_lw`: width of the red line at the interval start (default 0.5)
+    `pos_kwargs`: style of the red line at the interval start (default `{'color': 'red', 'lw': 0.5}`)
 
     Returns: `matplotlib.axes.Axes`
     """
@@ -52,11 +52,12 @@ class GencodeComponent(IntervalPlotComponent):
 
     Plot kwargs:
     - `gene_symbol_exclude_regex`: regex to exclude labels (default provided)
-    - additional kwargs are passed to `genome_tools.plotting.gene_annotation.gene_annotation_plot`
+    - additional kwargs are passed to `genome_tools.plotting.gene_annotation.gene_annotation_plot`:
+      `color`, `lw` for the genes, overrides per part (`utr_kwargs`, `cds_kwargs`, `strand_kwargs`),
+      `label_kwargs`, flags `show_strand`, `show_labels`
 
     Returns: `matplotlib.axes.Axes`
     """
-    @IntervalPlotComponent.set_xlim_interval
     def _plot(self, data, ax, gene_symbol_exclude_regex=r'^ENSG|^MIR|^LINC|.*-AS.*', **kwargs):
         try:
             gene_annotation_plot(
@@ -96,7 +97,6 @@ class TrackComponent(IntervalPlotComponent):
 
     Returns: `matplotlib.axes.Axes`
     """
-    @IntervalPlotComponent.set_xlim_interval
     def _plot(self, data, ax, **kwargs):
         signal_plot(data.interval, data.signal, ax=ax, **kwargs)
         return ax

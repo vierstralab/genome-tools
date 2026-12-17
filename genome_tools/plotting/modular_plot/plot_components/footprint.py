@@ -65,7 +65,6 @@ class FootprintTrackComponent(IntervalPlotComponent):
 
     Returns: `matplotlib.axes.Axes`
     """
-    @IntervalPlotComponent.set_xlim_interval
     def _plot(self, data: DataBundle, ax: plt.Axes, sample_ids=None, color='k', lw=0.5, kind='pp', exp_kwargs=None, **kwargs):
         if sample_ids is None:
             sample_ids = data.obs.index.tolist()
@@ -151,7 +150,6 @@ class AllelicFpTrackComponent(FootprintTrackComponent):
 @uses_loaders(GroupsDataLoader, FootprintsDataLoader, DifferentialFootprintLoader)
 class DifferentialFootprintsComponent(IntervalPlotComponent):
 
-    @IntervalPlotComponent.set_xlim_interval
     def _plot(self, data: DataBundle, ax: plt.Axes, cmap='Spectral', vmin=-5, vmax=5):
         """
         main plot function of the component

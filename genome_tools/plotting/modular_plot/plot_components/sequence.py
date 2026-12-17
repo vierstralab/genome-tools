@@ -78,7 +78,6 @@ class MotifHitsComponent(IntervalPlotComponent):
     Returns: tuple (top axes, list of per-hit axes)
     """
 
-    @IntervalPlotComponent.set_xlim_interval
     def _plot(self, data, ax, pack=False, pad=1, **kwargs):
         ax.axis('off')
         intervals = data.motif_intervals

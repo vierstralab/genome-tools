@@ -4,12 +4,11 @@ from typing import List
 import matplotlib.pyplot as plt
 from matplotlib import gridspec
 from matplotlib.offsetbox import AnnotationBbox, TextArea, HPacker
-import matplotlib.patches as mpatches
 
 from genome_tools import VariantInterval, GenomicInterval
 from genome_tools.plotting.colors.cm import get_vocab_color
 from genome_tools.plotting import segment_plot
-from genome_tools.plotting.sequence import plot_letter
+from genome_tools.plotting.sequence import plot_allele_marker
 from genome_tools.plotting.utils import format_axes_to_interval, pack_rows, add_axes_at_intervals
 
 from genome_tools.plotting.modular_plot import IntervalPlotComponent, uses_loaders
@@ -44,7 +43,6 @@ class LolipopVariantsComponent(IntervalPlotComponent):
 
     kwargs are passed to the scatter plot function.
     """
-    @IntervalPlotComponent.set_xlim_interval
     def _plot(self, data, ax, **kwargs):
         self.plot_single_bp_objects(data.positions, data.values, data.interval, ax=ax, **kwargs)
         return ax
@@ -113,7 +111,6 @@ class CAVComponent(LolipopVariantsComponent):
     Returns: `matplotlib.axes.Axes`
     """
 
-    @IntervalPlotComponent.set_xlim_interval
     def _plot(self, data, ax, abs_es=True, **kwargs):
 
         self.plot_single_bp_objects(
@@ -144,7 +141,6 @@ class CutcountsComponent(IntervalPlotComponent):
     Returns: tuple (ax, list of per-track axes)
     """
 
-    @IntervalPlotComponent.set_xlim_interval
     def _plot(self, data, ax: plt.Axes, vocab='dna', window=1, **kwargs):
         from hotspot3.connectors.bottleneck import BottleneckWrapper
 
@@ -194,7 +190,7 @@ AllelicCutcountsComponent = CutcountsComponent.with_loaders(VariantIntervalLoade
 @uses_loaders(VariantIntervalLoader, VariantGenotypeLoader, GroupsByGenotypeLoader, AllelicReadsLoader)
 class AllelicReadsComponent(IntervalPlotComponent):
     """Plot the reads overlapping a variant, packed in rows and colored by the allele they carry,
-    with the allele drawn as a letter at the variant position of each read.
+    optionally with the allele of each read marked at the variant position (`allele_marker`).
 
     Reads are loaded only from the samples chosen by their genotype at the variant: `groups`
     sets which genotypes (homozygous `AA`/`BB` by default, `["AB"]` for heterozygous samples).
@@ -217,45 +213,56 @@ class AllelicReadsComponent(IntervalPlotComponent):
       homozygous samples); `groups=["AB"]` for heterozygous samples
 
     Plot kwargs:
-    - `reads_count_tr`: at most this many reads are plotted, randomly subsampled with `seed` (120)
-    - `max_distance_to_read_ends`: drop reads that end further than this from the variant, bp (200)
+    - `subsample_reads`: int, plot at most this many reads, randomly chosen with `subsample_seed` (42).
+      Default None: all reads
+    - `max_distance_to_read_ends`: int, bp. Drop reads with an end further than this from the
+      variant, to hide long reads that stretch the plot. Default None: all reads
     - `pad_bp`: min gap between reads in a row, bp (5)
-    - `rect_height`: read height, fraction of a row (0.4)
-    - `circle_size`, `letter_size`, `font`: allele letters at the variant
-    - additional kwargs are passed to `genome_tools.plotting.segment_plot` (e.g. `draw_arrow=True`)
+    - `allele_marker`: mark the allele of each read at the variant: `'letter'` (the letter in a
+      white circle), `'circle'` (a circle filled with the allele color) or None (default, no marker)
+    - `allele_marker_kwargs`: dict passed to `genome_tools.plotting.sequence.plot_allele_marker`
+      (`circle_size`, `letter_size`, `font`)
+    - additional kwargs are passed to `genome_tools.plotting.segment_plot` (e.g. `rect_height`, `show_strand=True`, `strand_kwargs`)
 
     Example:
-        AllelicReadsComponent(height=0.5, groups=['AB'], reads_count_tr=50,
-                              genotypes_vcf_path='genotypes.vcf.gz')
+        AllelicReadsComponent(height=0.5, groups=['AB'], subsample_reads=50,
+                              genotypes_vcf_path='genotypes.vcf.gz', allele_marker='letter')
 
-    Returns: (`matplotlib.axes.Axes`, list of the letter axes)
+    Returns: (`matplotlib.axes.Axes`, list of the marker axes, empty without `allele_marker`)
     """
 
-    @IntervalPlotComponent.set_xlim_interval
-    def _plot(self, data, ax, reads_count_tr=120, max_distance_to_read_ends=200, pad_bp=5, rect_height=0.4, circle_size=0.9, letter_size=0.5, font='IBM Plex Mono', seed=42, **kwargs):
+    def _plot(self, data, ax, subsample_reads=None, subsample_seed=42, max_distance_to_read_ends=None, pad_bp=5, allele_marker=None, allele_marker_kwargs=None, **kwargs):
+        if allele_marker not in (None, 'letter', 'circle'):
+            raise ValueError(f"allele_marker is expected to be 'letter', 'circle' or None. Got {allele_marker!r}")
+        if allele_marker_kwargs is None:
+            allele_marker_kwargs = {}
         reads: List[GenomicInterval] = data.reads
         variant_interval: VariantInterval = data.variant_interval
 
-        reads = [
-            read for read in reads 
-            if (
-                abs(read.start - variant_interval.start) <= max_distance_to_read_ends
-                and abs(read.end - variant_interval.end) <= max_distance_to_read_ends 
-            )
-        ]
+        if max_distance_to_read_ends is not None:
+            reads = [
+                read for read in reads
+                if (
+                    abs(read.start - variant_interval.start) <= max_distance_to_read_ends
+                    and abs(read.end - variant_interval.end) <= max_distance_to_read_ends
+                )
+            ]
         for r in reads:
             r.rectprops = dict(color=get_vocab_color(r.base, 'dna', default='grey'))
 
-        if len(reads) > reads_count_tr: # subsample
-            rng = np.random.default_rng(seed=seed)
-            idx = rng.choice(len(reads), size=reads_count_tr, replace=False)
+        if subsample_reads is not None and len(reads) > subsample_reads:
+            rng = np.random.default_rng(seed=subsample_seed)
+            idx = rng.choice(len(reads), size=subsample_reads, replace=False)
             idx.sort()
             reads = [reads[i] for i in idx]
 
         _, reads = pack_rows(reads, pad=pad_bp)
+        segment_plot(data.interval, reads, pack=False, ax=ax, **kwargs)
+        ax.set_yticks([])
+        ax.axis('off')
 
-        letter_x_size = letter_size
-        letter_y_size = letter_size
+        if allele_marker is None or len(reads) == 0:
+            return ax, []
 
         nrows = max(read.row_index for read in reads) + 1
         dx_bp = self.frac_axis_height_to_bp_x(
@@ -273,7 +280,7 @@ class AllelicReadsComponent(IntervalPlotComponent):
             ) for read in reads
         ]
 
-        # Add axes for letters
+        # Add axes for markers
         letter_axes = add_axes_at_intervals(
             letter_intervals,
             data.interval,
@@ -281,38 +288,7 @@ class AllelicReadsComponent(IntervalPlotComponent):
             ax=ax,
         )
         for letter_interval, letter_ax in zip(letter_intervals, letter_axes):
-            circ = mpatches.Circle(
-                (0.5, 0.5),
-                0.5 * circle_size,
-                facecolor='white',
-                edgecolor='k',
-                linewidth=0.3,
-                transform=letter_ax.transAxes,
-                clip_on=False,
-            )
-            circ.set_clip_on(False)
-            letter_ax.add_patch(circ)
-            letter_ax.set_aspect('equal', adjustable='box')
-            plot_letter(
-                letter=letter_interval.base,
-                x=0.0,
-                y=(1 - letter_y_size) / 2,
-                height=letter_y_size,
-                width=letter_x_size,
-                preserve_aspect_ratio=True,
-                font=font,
-                ax=letter_ax,
-            )
-            letter_ax.set_xlim(0, 1.0)
-            letter_ax.set_ylim(0, 1.0)
-            letter_ax.set_xticks([])
-            letter_ax.set_yticks([])
-            letter_ax.axis('off')
-
-        segment_plot(data.interval, reads, rect_height=rect_height, pack=False, ax=ax, **kwargs)
-        
-        ax.set_yticks([])
-        ax.axis('off')
+            plot_allele_marker(letter_interval.base, ax=letter_ax, marker=allele_marker, **allele_marker_kwargs)
         return ax, letter_axes
 
     @staticmethod
@@ -355,15 +331,28 @@ SampleAllelicReadsComponent = AllelicReadsComponent.with_loaders(
 
     Required loader args:
     - `variant_interval`: `VariantInterval` (SNV) inside the plotted interval
-    - `groups_data`: pd.Series of genotypes ('AA', 'AB' or 'BB') indexed by sample_id
+    - `groups_data`: pd.Series indexed by sample_id, the samples to load reads from; values are
+      their genotypes at the variant ('AA', 'AB' or 'BB'). Reads of both alleles are plotted
+      whatever the genotype; it only sets which allele cut counts `AllelicReadsLoader` keeps
+      (used by `AllelicCutcountsComponent`, not by this plot)
     - `samples_metadata`: pd.DataFrame indexed by sample_id with `cram_file` (CRAM/BAM path)
 
-    Plot kwargs: as in `AllelicReadsComponent`
+    Plot kwargs:
+    - `subsample_reads`: int, plot at most this many reads, randomly chosen with `subsample_seed` (42).
+      Default None: all reads
+    - `max_distance_to_read_ends`: int, bp. Drop reads with an end further than this from the
+      variant, to hide long reads that stretch the plot. Default None: all reads
+    - `pad_bp`: min gap between reads in a row, bp (5)
+    - `allele_marker`: mark the allele of each read at the variant: `'letter'` (the letter in a
+      white circle), `'circle'` (a circle filled with the allele color) or None (default, no marker)
+    - `allele_marker_kwargs`: dict passed to `genome_tools.plotting.sequence.plot_allele_marker`
+      (`circle_size`, `letter_size`, `font`)
+    - additional kwargs are passed to `genome_tools.plotting.segment_plot` (e.g. `rect_height`, `show_strand=True`, `strand_kwargs`)
 
     Example:
         SampleAllelicReadsComponent(height=0.5, groups_data=pd.Series({'AG79953': 'AB'}),
-                                    samples_metadata=samples_metadata, draw_arrow=True)
+                                    samples_metadata=samples_metadata, show_strand=True)
 
-    Returns: (`matplotlib.axes.Axes`, list of the letter axes)
+    Returns: (`matplotlib.axes.Axes`, list of the marker axes, empty without `allele_marker`)
     """
 )

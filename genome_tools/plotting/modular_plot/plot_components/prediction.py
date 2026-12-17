@@ -205,7 +205,6 @@ BetweenSpeciesAlignedAttributionsWeightedMotifHitsFromBatchComponent = MotifHits
 @uses_loaders(BatchFromAnndataLoader, AttributionsLoader, AlignedAttributionsLoader)
 class AttributionsFromAnndataComponent(SequencePlotComponent):
     """Defunct. Attributions for a DHS (`dhs_id`) and sample taken from a backed AnnData."""
-    @IntervalPlotComponent.set_xlim_interval
     def _plot(self, data, ax, preserve_aspect_ratio=False, variant_kwargs=None, **kwargs):
         ax = super()._plot(data, ax, preserve_aspect_ratio=preserve_aspect_ratio, variant_kwargs=variant_kwargs, **kwargs)
         ax.axhline(0, color='black', lw=0.25, ls='--')

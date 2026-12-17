@@ -4,7 +4,8 @@ import matplotlib.pyplot as plt
 from scipy.cluster import hierarchy
 
 
-def relatedness_heatmap(mat, linkage=None, ax=None, ax_dendrogram=None, cmap='Blues', **kwargs):
+def relatedness_heatmap(mat, linkage=None, ax=None, ax_dendrogram=None, cmap='Blues', interpolation='none',
+                        aspect='equal', **kwargs):
     """
     Plot a kinship matrix ordered by hierarchical clustering.
 
@@ -20,8 +21,10 @@ def relatedness_heatmap(mat, linkage=None, ax=None, ax_dendrogram=None, cmap='Bl
         Axes for the heatmap.
     ax_dendrogram : matplotlib.axes.Axes, optional
         Axes for the dendrogram; not drawn if not provided.
-    **kwargs
+    cmap, interpolation, aspect
         Passed to `ax.imshow`.
+    **kwargs
+        Other `ax.imshow` args, e.g. `vmin`, `vmax`.
 
     Returns
     -------
@@ -49,8 +52,8 @@ def relatedness_heatmap(mat, linkage=None, ax=None, ax_dendrogram=None, cmap='Bl
     ax.imshow(
         sorted_mat.iloc[order, order].to_numpy(),
         cmap=cmap,
-        interpolation='none',
-        aspect='equal',
+        interpolation=interpolation,
+        aspect=aspect,
         **kwargs,
     )
     ax.set_xticks([])

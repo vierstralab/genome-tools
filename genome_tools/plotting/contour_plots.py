@@ -77,16 +77,16 @@ def plot_contours(x, y, z, mask_radius=1.5, sigma=50, levels=50, linewidths=0.2,
         Coordinates of the embedding (e.g., UMAP or t-SNE).
     z : array_like, shape (n_samples,)
         Scalar values associated with each coordinate.
-    mask_radius : float, default=0.5
+    mask_radius : float, default=1.5
         Maximum distance from grid points to data points for inclusion.
         Grid cells farther than this radius from any data point are masked (set to NaN).
-    sigma : float, default=8
+    sigma : float, default=50
         Standard deviation for the Gaussian kernel used in smoothing (in grid cells).
-    levels : int or array_like, default=15
+    levels : int or array_like, default=50
         Number or positions of contour levels passed to `matplotlib.contour`/`contourf`.
     linewidths : float, default=0.2
         Line width of inner contour lines.
-    lw_outer : float or None, default=None
+    lw_outer : float or None, default=0
         Line width of the outer boundary contour. If None, defaults to `linewidths`.
     bins : int or [int, int], default=1500
         Number of bins along each axis for the 2D histogram grid.
@@ -217,7 +217,6 @@ def plot_contours(x, y, z, mask_radius=1.5, sigma=50, levels=50, linewidths=0.2,
     sm.set_array([])  # dummy array for the colorbar
     
     return ax, sm
-
 
 
 def _set_rasterized(countour_f):

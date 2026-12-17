@@ -633,20 +633,20 @@ TODO: Add example
 ...
 
 ### AllelicReadsComponent
-Reads overlapping a variant, packed in rows and colored by the allele they carry, with the allele drawn as a letter at the variant position. Samples are those with one of `groups` genotypes at the variant in a VCF.
+Reads overlapping a variant, packed in rows and colored by the allele they carry, optionally with the allele of each read marked at the variant position. Samples are those with one of `groups` genotypes at the variant in a VCF.
 
 **Loaders:** `VariantIntervalLoader`, `VariantGenotypeLoader`, `GroupsByGenotypeLoader`, `AllelicReadsLoader`
 
 **Required arguments:** `variant_interval`, `genotypes_vcf_path`, `samples_metadata` (indexed by sample_id, with `indiv_id` and `cram_file`, the CRAM/BAM path)
 
-**Optional arguments:** `groups` (`['AA', 'BB']`; `['AB']` for heterozygous samples); plot kwargs `reads_count_tr` (120), `max_distance_to_read_ends` (200), `rect_height` (0.4), `draw_arrow`
+**Optional arguments:** `groups` (`['AA', 'BB']`; `['AB']` for heterozygous samples); plot kwargs `subsample_reads` (int, max reads to plot; None, default: all), `subsample_seed` (42), `max_distance_to_read_ends` (int, bp; drops long reads; None, default: all), `allele_marker` (`'letter'`, `'circle'` or None, default), `allele_marker_kwargs`, `show_strand`, `strand_kwargs` (`size`, `color`, ...; see `segment_plot`)
 
 ### SampleAllelicReadsComponent
 Same plot as `AllelicReadsComponent` for samples given directly, no VCF needed.
 
 **Loaders:** `VariantIntervalLoader`, `GroupsDataLoader`, `AllelicReadsLoader`
 
-**Required arguments:** `variant_interval`, `groups_data` (Series of the samples' genotype, e.g. `pd.Series({'AG79953': 'AB'})`), `samples_metadata` (with `cram_file`)
+**Required arguments:** `variant_interval`, `groups_data` (Series of the samples' genotype, e.g. `pd.Series({'AG79953': 'AB'})`; reads of both alleles are plotted whatever the genotype), `samples_metadata` (with `cram_file`)
 
 **Example:**
 ```python
@@ -656,8 +656,9 @@ SampleAllelicReadsComponent(
     height=0.5,
     groups_data=pd.Series({sample_id: 'AB'}),
     samples_metadata=samples_metadata,
-    reads_count_tr=15,
-    draw_arrow=True,
+    subsample_reads=15,
+    show_strand=True,
+    allele_marker='letter',
 )
 ```
 

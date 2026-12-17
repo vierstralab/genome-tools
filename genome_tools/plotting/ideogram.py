@@ -40,7 +40,34 @@ def read_ideogram(filepath):
     return xranges, colors, centromeres
 
 
-def ideogram_plot(data, chrom, pos=None, ax=None, pos_lw=0.5, **kwargs):
+def ideogram_plot(data, chrom, pos=None, ax=None, edgecolors='black', linewidths=0.5,
+                  pos_kwargs={'color': 'red', 'lw': 0.5}, **kwargs):
+    """
+    Plot the ideogram of a chromosome: bands colored by stain, centromere as triangles.
+
+    Parameters
+    ----------
+    data : tuple
+        Output of `read_ideogram`.
+    chrom : str
+        Chromosome to plot.
+    pos : int, optional
+        Mark this position with a vertical line.
+    ax : matplotlib.axes.Axes, optional
+        Axes to draw on; the current axes if not given.
+    edgecolors : color, default='black'
+        Band outline color.
+    linewidths : float, default=0.5
+        Band outline width.
+    pos_kwargs : dict, default={'color': 'red', 'lw': 0.5}
+        Style of the `pos` line (`ax.axvline`), e.g. `{'color': 'k', 'lw': 1}`.
+    **kwargs
+        Other band properties (`matplotlib.collections.BrokenBarHCollection`).
+
+    Returns
+    -------
+    matplotlib.axes.Axes
+    """
     if ax is None:
         ax = plt.gca()
 
@@ -49,25 +76,26 @@ def ideogram_plot(data, chrom, pos=None, ax=None, pos_lw=0.5, **kwargs):
         colors = data[1][chrom]
     except KeyError:
         print("Error: No chromosome named: {}".format(chrom))
-        return
+        return ax
     # no centromere bands for acrocentric (e.g. all mouse) chromosomes and unplaced contigs
     centromeres = data[2].get(chrom, [])
 
     yranges = (0, 0.5)
+    band_kwargs = {'edgecolors': edgecolors, 'linewidths': linewidths, **kwargs}
 
     try:
         from matplotlib.collections import BrokenBarHCollection
         coll = BrokenBarHCollection(
-            xranges, yranges, facecolors=colors, edgecolors="black", linewidths=0.5
+            xranges, yranges, facecolors=colors, **band_kwargs
         )
         ax.add_collection(coll)
     except ImportError:
         ax.broken_barh(
-            xranges, yranges, facecolors=colors, edgecolors="black", linewidths=0.5
+            xranges, yranges, facecolors=colors, **band_kwargs
         )
 
     if pos:
-        ax.axvline(pos, color="red", lw=pos_lw)
+        ax.axvline(pos, **pos_kwargs)
     w = xranges[-1][0] + xranges[-1][1]
 
     pad = w * 0.05
@@ -108,3 +136,4 @@ def ideogram_plot(data, chrom, pos=None, ax=None, pos_lw=0.5, **kwargs):
     ax.set_ylim(-0.2, 0.7)
 
     clear_spines(ax)
+    return ax

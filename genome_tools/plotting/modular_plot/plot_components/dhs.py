@@ -49,7 +49,6 @@ class NMFTracksComponent(IntervalPlotComponent):
 
     Returns: tuple (top axes, list of density axes)
     """
-    @IntervalPlotComponent.set_xlim_interval
     def _plot(self, data, ax, component_data, **kwargs):
         density_axes = self.plot_component_tracks(data.interval, data.nmf_components,
                                                   data.component_tracks, component_data,
@@ -118,7 +117,6 @@ class DHSLoadingsComponent(IntervalPlotComponent):
     Returns: tuple (top axes, list of per-DHS axes)
     """
 
-    @IntervalPlotComponent.set_xlim_interval
     def _plot(self, data, ax, component_data, bp_width=50, **kwargs):
         ax.axis('off')
         dhs_intervals = getattr(data, DHSIndexLoader.__intervals_attr__)

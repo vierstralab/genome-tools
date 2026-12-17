@@ -14,25 +14,57 @@ __all__ = [
 
 
 def cm2inch(*values):
-    """Convert centimeters to inches (matplotlib sizes are in inches).
+    """
+    Convert centimeters to inches (matplotlib sizes are in inches).
 
-    One value returns a float, several return a tuple, e.g. `figsize=cm2inch(8, 3)`.
+    Parameters
+    ----------
+    *values : float
+        Sizes in cm.
+
+    Returns
+    -------
+    float or tuple of float
+        One value for one input, a tuple otherwise, e.g. `figsize=cm2inch(8, 3)`.
     """
     inches = tuple(v / 2.54 for v in values)
     return inches[0] if len(inches) == 1 else inches
 
 
 def clear_spines(ax):
-    """Clear spines from plot"""
+    """
+    Hide all spines and the background patch of the axes.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+
+    Returns
+    -------
+    matplotlib.axes.Axes
+    """
 
     for loc, spine in ax.spines.items():
         spine.set_visible(False)
 
     ax.patch.set_visible(False)
+    return ax
 
 
 def get_genomic_axis_tick_formatter(interval):
-    """Return a tick formattor for the genomic coordinate axis"""
+    """
+    Tick formatter for a genomic coordinate axis: Mb with 2 decimals for intervals longer
+    than 100 kb, bp with thousands separators otherwise.
+
+    Parameters
+    ----------
+    interval : GenomicInterval
+        Plotted region; its length sets the units.
+
+    Returns
+    -------
+    matplotlib.ticker.FuncFormatter
+    """
 
     if len(interval) > 1e5:
         fmt = "{:0.2f} Mb"
@@ -47,8 +79,24 @@ def get_genomic_axis_tick_formatter(interval):
     return mticker.FuncFormatter(_func)
 
 
-def format_axes_to_interval(ax, interval, axis="both", **kwargs):
-    """Format axis appearance"""
+def format_axes_to_interval(ax, interval, axis="both"):
+    """
+    Set the x limits to an interval and format the ticks: outward ticks; on x, 3 major ticks
+    labeled in genomic coordinates (see `get_genomic_axis_tick_formatter`) and 4 minor ticks
+    between them; on y, 3 major ticks.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+    interval : GenomicInterval
+        Plotted region.
+    axis : {'both', 'x', 'y'}, default='both'
+        Axes whose ticks are formatted (x limits are set in any case).
+
+    Returns
+    -------
+    matplotlib.axes.Axes
+    """
 
     ax.set_xlim(interval.start, interval.end)
 
@@ -67,8 +115,29 @@ def format_axes_to_interval(ax, interval, axis="both", **kwargs):
     return ax
 
 
-def rescale_data(interval, data, ax, downsample=0, win_fn=np.mean, **kwargs):
-    """Stretch and downsample data points for plotting"""
+def rescale_data(interval, data, ax, downsample=0, win_fn=np.mean):
+    """
+    Stretch data to one value per base of an interval, optionally averaged to the figure resolution.
+    Superseded by `rescale_data_n_points`, which `signal_plot` uses.
+
+    Parameters
+    ----------
+    interval : GenomicInterval
+        Plotted region.
+    data : np.ndarray
+        Values over the interval, any length (sampled to one per base).
+    ax : matplotlib.axes.Axes
+        Axes whose figure width and dpi set the resolution.
+    downsample : int, default=0
+        0 keeps every base; n > 0 averages to about (figure width in pixels) / 2**n points.
+    win_fn : callable, default=np.mean
+        Aggregates the values in a window.
+
+    Returns
+    -------
+    x, y : np.ndarray
+        Positions and values.
+    """
 
     fig = ax.figure
 
@@ -94,7 +163,26 @@ def rescale_data(interval, data, ax, downsample=0, win_fn=np.mean, **kwargs):
 
 
 def rescale_data_n_points(interval, data, n_points=None, win_fn=np.mean):
-    """Map data to the interval and optionally reduce to `n_points`."""
+    """
+    Stretch data to one value per base of an interval, optionally aggregated into `n_points` windows.
+
+    Parameters
+    ----------
+    interval : GenomicInterval
+        Plotted region.
+    data : array_like
+        1D values over the interval, any length (sampled to one per base).
+    n_points : int, optional
+        Number of equal windows to aggregate into; one point per base if not given
+        or not smaller than the interval length.
+    win_fn : callable, default=np.mean
+        Aggregates the values in a window.
+
+    Returns
+    -------
+    x, y : np.ndarray
+        Positions (window centers) and values.
+    """
     data = np.asarray(data)
     length = len(interval)
 
@@ -130,21 +218,24 @@ def add_axes_at_intervals(
     ax=None
 ):
     """
-    Add axes at the middle points of the genomic intervals.
+    Add a new axes over each genomic interval, inside `ax`: spanning the interval in x and its
+    row (`row_index`, e.g. from `pack_rows`; 0 if missing) in y. The new axes have no ticks or spines.
 
     Parameters
     ----------
     genomic_intervals : list of GenomicInterval
-        List of genomic intervals.
+        Intervals to add axes at.
     interval : GenomicInterval
-        Interval to restrict the axes.
+        Region shown by `ax` (its x range).
+    row_pad : float, default=0
+        Vertical padding of each new axes, fraction of a row on each side.
     ax : matplotlib.axes.Axes, optional
-        Axes to plot on. If None, use the current axes.
+        Parent axes; the current axes if not given.
 
     Returns
     -------
-    axes : list of matplotlib.axes.Axes
-        List of axes added at the middle points of the genomic intervals.
+    list of matplotlib.axes.Axes
+        One axes per genomic interval, in the same order.
     """
     if ax is None:
         ax = plt.gca()
@@ -177,6 +268,7 @@ def add_axes_at_intervals(
 
 
 class RowElement:
+    """An interval in a `Row`, widened by `pad` on each side; linked to its neighbors."""
     def __init__(self, interval, prev=None, next=None, pad=0):
         self.interval = interval
         self.start = interval.start - pad
@@ -186,12 +278,14 @@ class RowElement:
 
 
 class Row:
+    """One row of `pack_rows`: non-overlapping elements as a linked list sorted by start."""
     def __init__(self, i):
         self.i = i
         self.first = None
         self.last = None
 
     def add(self, e):
+        """Insert element `e` if it overlaps no element of the row; returns 1 if added, 0 otherwise."""
         if self.first is None:
             e.prev = None
             e.next = None
@@ -234,6 +328,23 @@ class Row:
 
 
 def pack_rows(intervals: List[GenomicInterval], pad=5):
+    """
+    Assign intervals to rows so that intervals in a row don't overlap (greedy, first row that fits).
+
+    Parameters
+    ----------
+    intervals : list of GenomicInterval
+        Intervals to pack; not modified.
+    pad : int, default=5
+        Each interval is widened by `pad` bp on both sides before checking overlap.
+
+    Returns
+    -------
+    row_indices : dict
+        Interval -> row index.
+    intervals : list of GenomicInterval
+        Copies of the intervals with a `row_index` field, in the input order.
+    """
     rows: List[Row] = []
     row_indices = {}
     curr_row = -1

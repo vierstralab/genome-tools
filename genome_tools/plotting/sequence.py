@@ -5,7 +5,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib import font_manager
 from matplotlib.path import Path
-from matplotlib.patches import PathPatch
+from matplotlib.patches import PathPatch, Circle
 
 from fontTools.ttLib import TTFont
 from fontTools.pens.basePen import BasePen
@@ -313,6 +313,34 @@ default_letter_geoms = get_geoms(default_font)
 
 def plot_letter(letter, x, y, height=1.0, width=1.0, preserve_aspect_ratio=False,
                 vocab="dna", color=None, font=default_font, approximation_scale=default_approximation_scale, ax=None):
+    """
+    Draw a letter as a filled glyph.
+
+    Parameters
+    ----------
+    letter : str
+        Letter to draw.
+    x, y : float
+        Lower left corner, data units.
+    height, width : float, default=1.0
+        Letter size, data units.
+    font : str, default='Arial'
+        Font name (matplotlib font manager).
+    preserve_aspect_ratio : bool, default=False
+        Keep the glyph width/height ratio of the font instead of stretching letters to the box.
+    approximation_scale : float, default=0.02
+        Line segments per font unit of curve length used to approximate glyph outlines.
+    vocab : str, default='dna'
+        Letter colors, name in `VOCAB_COLOR_MAPS`; ignored if `color` is given.
+    color : color, optional
+        Letter color.
+    ax : matplotlib.axes.Axes, optional
+        Axes to draw on; the current axes if not given.
+
+    Returns
+    -------
+    matplotlib.axes.Axes
+    """
     if ax is None:
         ax = plt.gca()
 
@@ -329,8 +357,31 @@ def plot_letter(letter, x, y, height=1.0, width=1.0, preserve_aspect_ratio=False
 def plot_variant_alleles(variant_interval, ax=None, vocab="dna", shift=0.5, width_scale=1.0, font=default_font,
                          preserve_aspect_ratio=False, approximation_scale=default_approximation_scale):
     """
-    Draw the alleles of an SNV at its position: ref shifted up and alt shifted down by `shift` letter heights.
+    Draw the alleles of an SNV at its position: ref shifted up and alt shifted down.
     Letters are not clipped to the axes.
+
+    Parameters
+    ----------
+    variant_interval : VariantInterval
+        SNV to draw; x position is its start.
+    ax : matplotlib.axes.Axes, optional
+        Axes to draw on; the current axes if not given.
+    vocab : str or dict, default='dna'
+        Letter colors: name in `VOCAB_COLOR_MAPS` or {letter: color}.
+    shift : float, default=0.5
+        Vertical shift of each allele from 0, in letter heights.
+    width_scale : float, default=1.0
+        Letter width, data units.
+    font : str, default='Arial'
+        Font name (matplotlib font manager).
+    preserve_aspect_ratio : bool, default=False
+        Keep the glyph width/height ratio of the font instead of stretching letters to the box.
+    approximation_scale : float, default=0.02
+        Line segments per font unit of curve length used to approximate glyph outlines.
+
+    Returns
+    -------
+    matplotlib.axes.Axes
     """
     if ax is None:
         ax = plt.gca()
@@ -341,6 +392,66 @@ def plot_variant_alleles(variant_interval, ax=None, vocab="dna", shift=0.5, widt
         patch = add_geometry_to_axis(ax, geoms[allele], vocab.get(allele, "black"), variant_interval.start, y, 1.0,
                                      width_scale=width_scale)
         patch.set_clip_on(False)
+    return ax
+
+
+def plot_allele_marker(allele, ax=None, marker='letter', circle_size=0.9, letter_size=0.5, font='IBM Plex Mono', vocab='dna'):
+    """
+    Draw an allele as a marker filling the axes.
+
+    Parameters
+    ----------
+    allele : str
+        Allele letter.
+    ax : matplotlib.axes.Axes, optional
+        Axes to draw on (the marker fills it); the current axes if not given.
+    marker : {'letter', 'circle'}, default='letter'
+        'letter': the letter in a white circle; 'circle': a circle filled with the allele color.
+    circle_size : float, default=0.9
+        Circle diameter, fraction of the axes.
+    letter_size : float, default=0.5
+        Letter size, fraction of the axes.
+    font : str, default='IBM Plex Mono'
+        Letter font.
+    vocab : str or dict, default='dna'
+        Allele colors: name in `VOCAB_COLOR_MAPS` or {letter: color}.
+
+    Returns
+    -------
+    matplotlib.axes.Axes
+    """
+    if ax is None:
+        ax = plt.gca()
+    if isinstance(vocab, str):
+        vocab = VOCAB_COLOR_MAPS[vocab]
+    circ = Circle(
+        (0.5, 0.5),
+        0.5 * circle_size,
+        facecolor='white' if marker == 'letter' else vocab.get(allele, 'grey'),
+        edgecolor='k',
+        linewidth=0.3,
+        transform=ax.transAxes,
+        clip_on=False,
+    )
+    ax.add_patch(circ)
+    ax.set_aspect('equal', adjustable='box')
+    if marker == 'letter':
+        plot_letter(
+            letter=allele,
+            x=0.0,
+            y=(1 - letter_size) / 2,
+            height=letter_size,
+            width=letter_size,
+            preserve_aspect_ratio=True,
+            color=vocab.get(allele, 'black'),
+            font=font,
+            ax=ax,
+        )
+    ax.set_xlim(0, 1.0)
+    ax.set_ylim(0, 1.0)
+    ax.set_xticks([])
+    ax.set_yticks([])
+    ax.axis('off')
     return ax
 
 
@@ -359,11 +470,40 @@ def seq_plot(
         variant_kwargs=None,
     ):
     """
-    Draw letters from a (length, 4) matrix of letter heights, starting at x = `offset`.
+    Draw letters from a matrix of letter heights (sequence logo), starting at x = `offset`.
 
-    `variant_interval`: SNV (`genome_tools.VariantInterval`) within the sequence; its alleles are drawn
-    at its position instead of the letters there (see `plot_variant_alleles`). `variant_kwargs` are passed
-    to `plot_variant_alleles` (e.g. `vocab`, `shift`; default `vocab`: the sequence `vocab`) and are ignored without it.
+    Parameters
+    ----------
+    letter_heights : np.ndarray
+        (length, n_letters) matrix, columns in the order of `vocab`; negative heights are drawn below 0.
+    ax : matplotlib.axes.Axes, optional
+        Axes to draw on; the current axes if not given.
+    vocab : str or dict, default='dna'
+        Letters and their colors: name in `VOCAB_COLOR_MAPS` or {letter: color}.
+    offset : float, default=0
+        x of the first position.
+    width_scale : float, default=1.0
+        Letter width, data units.
+    font : str, default='Arial'
+        Font name (matplotlib font manager).
+    preserve_aspect_ratio : bool, default=False
+        Keep the glyph width/height ratio of the font instead of stretching letters to the box.
+    approximation_scale : float, default=0.02
+        Line segments per font unit of curve length used to approximate glyph outlines.
+    geoms : LetterGeometries, optional
+        Precomputed letter geometries (`get_geoms`); built from the font args if not given.
+    placeholder : str, optional
+        Letter drawn in black at positions where all heights are 0 (e.g. 'N').
+    variant_interval : VariantInterval, optional
+        SNV within the sequence; its alleles are drawn at its position instead of the letters there
+        (see `plot_variant_alleles`).
+    variant_kwargs : dict, optional
+        Passed to `plot_variant_alleles` (e.g. `vocab`, `shift`); defaults to the sequence's `vocab`
+        and font args. Ignored without `variant_interval`.
+
+    Returns
+    -------
+    matplotlib.axes.Axes
     """
     variant_idx = None
     if variant_interval is not None:
@@ -445,12 +585,37 @@ def seq_plot(
 
 
 def plot_motif_logo(pfm: np.ndarray, ax=None, offset=-0.5, rc=False, type="relative_info", **kwargs):
+    """
+    Plot a motif logo from a position frequency matrix, starting at x = `offset`.
+
+    Parameters
+    ----------
+    pfm : np.ndarray
+        (4, length) position frequency matrix, rows A, C, G, T.
+    ax : matplotlib.axes.Axes, optional
+        Axes to draw on; the current axes if not given.
+    offset : float, default=-0.5
+        x of the first position.
+    rc : bool, default=False
+        Plot the reverse complement.
+    type : {'relative_info', 'delta_energy', None}, default='relative_info'
+        Letter heights: information content, delta energy, or None to plot the matrix values as is
+        (e.g. a PWM or attributions; negative values are drawn below 0).
+    **kwargs
+        Passed to `seq_plot` (e.g. `vocab`, `font`).
+
+    Returns
+    -------
+    matplotlib.axes.Axes
+    """
     if rc:
         pfm = pfm[::-1, ::-1]
     if type == "relative_info":
-        seq_plot(relative_info_content(pfm.T), ax=ax, offset=offset, **kwargs)
+        letter_heights = relative_info_content(pfm.T)
     elif type == "delta_energy":
-        seq_plot(delta_energy(pfm.T), ax=ax, offset=offset, **kwargs)
+        letter_heights = delta_energy(pfm.T)
+    elif type is None:
+        letter_heights = pfm.T
     else:
-        raise ValueError(f"Unknown motif plot type: {type}")
-    return ax
+        raise ValueError(f"Unknown motif plot type: {type}. Expected 'relative_info', 'delta_energy' or None")
+    return seq_plot(letter_heights, ax=ax, offset=offset, **kwargs)

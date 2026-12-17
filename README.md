@@ -125,7 +125,7 @@ adata[:, mask].layers['counts'].compute()                    # read only the sel
 
 ### Plotting
 
-[`genome_tools/plotting/`](https://github.com/vierstralab/genome-tools/blob/master/genome_tools/plotting/__init__.py) exposes standalone plotting functions: `signal_plot` (continuous tracks), `gene_annotation_plot` (Gencode-style gene models), `ideogram_plot` (chromosome ideograms), sequence/motif-logo plotting, plus axis helpers (`format_axes_to_interval`, `pack_rows`, `clear_spines`) and color palettes/colormaps.
+[`genome_tools/plotting/`](https://github.com/vierstralab/genome-tools/tree/master/genome_tools/plotting/) exposes standalone plotting functions: `signal_plot` (continuous tracks), `segment_plot` (intervals as rectangles), `gene_annotation_plot` (Gencode-style gene models), `ideogram_plot` (chromosome ideograms), sequence/motif-logo plotting, plus axis helpers (`format_axes_to_interval`, `pack_rows`, `clear_spines`) and color palettes/colormaps.
 
 ### Modular plotting framework
 
