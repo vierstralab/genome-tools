@@ -35,6 +35,23 @@ def reverse_complement(seq):
     return "".join(_comp[b] for b in reversed(seq))
 
 
+def reverse_complement_pwm(mat):
+    """
+    Reverse complement a PWM.
+
+    Parameters
+    ----------
+    mat : np.ndarray
+        PWM of shape (L, 4) or (4, L), bases in ACGT order.
+
+    Returns
+    -------
+    np.ndarray
+        Reverse complemented PWM, same shape as mat.
+    """
+    return mat[::-1, ::-1]
+
+
 def relative_info_content(mat):
     p = mat / np.sum(mat, axis=1)[:, np.newaxis]
     ic = 2 + np.sum(p * np.nan_to_num(np.log2(p)), axis=1)

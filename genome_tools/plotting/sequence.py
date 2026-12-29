@@ -15,7 +15,7 @@ from shapely.ops import unary_union
 from shapely.geometry.polygon import orient
 
 from genome_tools.plotting.colors.cm import VOCAB_COLOR_MAPS
-from genome_tools.data.pwm import relative_info_content, delta_energy
+from genome_tools.data.pwm import relative_info_content, delta_energy, reverse_complement_pwm
 
 
 class RingPen(BasePen):
@@ -609,7 +609,7 @@ def plot_motif_logo(pfm: np.ndarray, ax=None, offset=-0.5, rc=False, type="relat
     matplotlib.axes.Axes
     """
     if rc:
-        pfm = pfm[::-1, ::-1]
+        pfm = reverse_complement_pwm(pfm)
     if type == "relative_info":
         letter_heights = relative_info_content(pfm.T)
     elif type == "delta_energy":
